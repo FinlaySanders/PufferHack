@@ -1,5 +1,5 @@
 #!/bin/bash
-# mutate.sh RUN [--jobs N] [--sample N] [--modes default,bindall]: how much of the changed code the quick tier's games would
+# mutate.sh RUN [--jobs N] [--sample N] [--modes default,bindall,ckpt]: how much of the changed code the quick tier's games would
 # catch going wrong. tools/mutate.py compiles every mutant of the lines PufferHack changed from stock into one library
 # (RUN/tree, mutant schemata: PH_MUT=K switches mutant K on), the unmutated build is certified against stock, every game's
 # per-key hashes and reached sites are recorded once, and each mutant replays only the games that reach it, stopping at the
@@ -7,7 +7,7 @@
 # surviving mutants. Needs the stock reference (make -C verify stock) and the corpora (corpora/fetch.sh).
 set -e
 V=$(cd "$(dirname "$0")" && pwd); R=$(cd "$V/.." && pwd); RUN=$1; shift || true
-[ -n "$RUN" ] || { echo "usage: mutate.sh RUN [--jobs N] [--sample N] [--modes default,bindall]" >&2; exit 2; }
+[ -n "$RUN" ] || { echo "usage: mutate.sh RUN [--jobs N] [--sample N] [--modes default,bindall,ckpt]" >&2; exit 2; }
 J=$(nproc); PASS=()
 while [ $# -gt 0 ]; do case $1 in --jobs) J=$2; PASS+=(--jobs $2); shift 2;; --sample|--modes|--seed) PASS+=($1 $2); shift 2;; *) echo "mutate.sh: $1?" >&2; exit 2;; esac; done
 mkdir -p $RUN; T=$RUN/tree; S=$V/stock/build/src/nle-0.9.0

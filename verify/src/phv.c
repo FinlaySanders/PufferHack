@@ -80,6 +80,7 @@ static uint64_t now_ns(void)
 static struct {
     const char *lib, *dat, *ref, *sdat, *sdig, *mode;
     int jobs, fjobs, timeout, keep, no_emu, bindall, rerun_cap;
+    int ckpt, probes;               /* engine side: --ckpt N transplants a checkpoint every N keys, --probes calls every probe */
     double fshare, fresh;
     unsigned long seed;
     const char *ignore;             /* state components statecmp ignores */
@@ -153,6 +154,7 @@ static f_txt_t f_txt;
 static unsigned long long (*f_id)(void);
 static unsigned long (*f_wsz)(void);
 static void *f_ws;
+static void *p_lib; /* the engine library, for the probes and checkpoints */
 static const char *(*f_poke)(void *, const char *);
 
 static int fork_load(void)
@@ -164,6 +166,7 @@ static int fork_load(void)
         fprintf(stderr, "phv: dlopen %s: %s\n", p, dlerror());
         return -1;
     }
+    p_lib = h;
     f_start = (f_start_t) dlsym(h, "nle_start");
     f_step = (f_step_t) dlsym(h, "nle_step");
     f_end = (f_end_t) dlsym(h, "nle_end");
@@ -289,6 +292,114 @@ static void mk_key(const uint64_t *v, int st)
     mk_pos++;
 }
 
+/* --probes: every probe of the engine after every key, as the trainer calls them; they must not move the game. --ckpt N: every
+   N keys (at the next command prompt) the game is saved to a checkpoint, loaded into a fresh game of other seeds and settings,
+   and continued there; the transplanted game must play on as stock does. */
+static long probe_sink;
+static int (*p_i0[16])(nle_ctx_t *);
+static void *psym(const char *n)
+{
+    void *f = dlsym(p_lib, n);
+    if (!f) {
+        fprintf(stderr, "phv: --probes: the library lacks %s\n", n);
+        exit(2);
+    }
+    return f;
+}
+static void probe_all(nle_ctx_t *c, nle_obs *o)
+{
+    static const char *const ints[] = { "nle_inside_shop", "nle_terrain_underfoot", "nle_food_underfoot", "nle_intrinsics",
+                                        "nle_special_level", "nle_vanquished", "nle_spellprot", "nle_container_at",
+                                        "nle_cast_blocked", "nle_wield_class", "nle_lnc_bits", "nle_discoveries",
+                                        "nle_landmarks", "nle_killed_medusa" };
+    static long (*shop_price)(nle_ctx_t *);
+    static void (*weight)(nle_ctx_t *, int *, int *), (*mon_name)(nle_ctx_t *, int, char *, int);
+    static void (*inv_probe)(nle_ctx_t *, unsigned char *, unsigned char *, int *), (*probe_state)(nle_ctx_t *, int *);
+    static void (*killer_name)(nle_ctx_t *, char *, int), (*identity)(nle_ctx_t *, int *, int *, int *, int *);
+    static int (*peaceful_at)(nle_ctx_t *, int, int), (*mon_haz)(nle_ctx_t *, int), (*throw_kind)(nle_ctx_t *, int);
+    static int (*throw_fire_kind)(nle_ctx_t *, int), (*path_drain)(nle_ctx_t *, short *, int);
+    static int (*spells)(nle_ctx_t *, short *, signed char *, signed char *, int *, int);
+    static nle_ctx_t *(*refresh)(nle_ctx_t *, nle_obs *);
+    if (!shop_price) {
+        for (int i = 0; i < (int) (sizeof ints / sizeof *ints); i++)
+            p_i0[i] = (int (*)(nle_ctx_t *)) psym(ints[i]);
+        shop_price = psym("nle_shop_price"), weight = psym("nle_weight"), mon_name = psym("nle_mon_name");
+        inv_probe = psym("nle_inv_probe"), probe_state = psym("nle_probe_state"), killer_name = psym("nle_killer_name");
+        identity = psym("nle_identity"), peaceful_at = psym("nle_peaceful_at"), mon_haz = psym("nle_mon_haz");
+        throw_kind = psym("nle_throw_kind"), throw_fire_kind = psym("nle_throw_fire_kind"), path_drain = psym("nle_path_drain");
+        spells = psym("nle_spells"), refresh = psym("nle_obs_refresh");
+    }
+    static unsigned char sc[256], sf[256];
+    static int out[1024], ia, ib, ic, id, knows[64];
+    static short path[512], ids[64];
+    static signed char levs[64], fails[64];
+    static char buf[256];
+    long acc = shop_price(c);
+    for (int i = 0; i < (int) (sizeof ints / sizeof *ints); i++)
+        acc += p_i0[i](c);
+    weight(c, &ia, &ib);
+    for (int x = 0; x < 80; x++)
+        for (int y = 0; y < 21; y++)
+            acc += peaceful_at(c, x, y);
+    for (int i = 0; i < 400; i += 7)
+        acc += mon_haz(c, i), mon_name(c, i, buf, sizeof buf);
+    for (int i = 0; i < 55; i++)
+        acc += throw_kind(c, i);
+    for (int l = 'A'; l <= 'z'; l++)
+        acc += throw_fire_kind(c, l);
+    inv_probe(c, sc, sf, out), probe_state(c, out), killer_name(c, buf, sizeof buf), identity(c, &ia, &ib, &ic, &id);
+    acc += spells(c, ids, levs, fails, knows, 52) + path_drain(c, path, 256);
+    refresh(c, o);
+    probe_sink += acc;
+}
+
+static struct hackdir H2[2];
+static int ck_flip, ck_due;
+static nle_ctx_t *ckpt_transplant(nle_ctx_t *c, int i, const nle_settings *s)
+{
+    static void *(*save)(nle_ctx_t *, size_t *);
+    static int (*load)(nle_ctx_t *, const void *, size_t);
+    static void (*cfree)(void *);
+    static nle_ctx_t *(*refresh)(nle_ctx_t *, nle_obs *);
+    if (!save)
+        save = psym("nle_ckpt_save"), load = psym("nle_ckpt_load"), cfree = psym("nle_ckpt_free"), refresh = psym("nle_obs_refresh");
+    if (i % O.ckpt == O.ckpt - 1)
+        ck_due = 1;
+    size_t n = 0;
+    void *ck = ck_due ? save(c, &n) : NULL; /* NULL away from the command prompt: the next key tries again */
+    if (!ck)
+        return c;
+    ck_due = 0;
+    static nle_settings s2;
+    s2 = *s;
+    ck_flip ^= 1;
+    char p[4200];
+    snprintf(p, sizeof p, "%s/hack_ck%d", g_wd, ck_flip);
+    if ((access(p, F_OK) != 0 || strcmp(H2[ck_flip].dir, p)) && hd_init(&H2[ck_flip], O.dat, p) != 0) {
+        fprintf(stderr, "phv: --ckpt: hack directory %s\n", p);
+        _exit(5);
+    }
+    hd_reset(&H2[ck_flip], &K);
+    snprintf(s2.hackdir, sizeof s2.hackdir, "%s", H2[ck_flip].dir);
+    s2.initial_seeds.seeds[0] ^= 0x5bd1e995UL, s2.initial_seeds.seeds[1] ^= 0x27d4eb2fUL;
+    s2.time_seed ^= 0x2545f491UL, s2.time_seed_is_set = !s2.time_seed_is_set, s2.fix_moon_phase = !s2.fix_moon_phase;
+    nle_obs o2 = FO;
+    nle_ctx_t *c2 = f_start(&o2, NULL, &s2);
+    int lr = load(c2, ck, n);
+    for (int t = 0; lr == 5 && t < 50; t++) { /* the fresh game's opening prompts first */
+        o2.action = o2.misc && o2.misc[2] ? '\r' : 27;
+        c2 = f_step(c2, &o2);
+        lr = load(c2, ck, n);
+    }
+    cfree(ck);
+    if (lr != 0) {
+        fprintf(stderr, "phv: --ckpt: the checkpoint of key %d (%zu bytes) did not load: rc %d\n", i, n, lr);
+        _exit(5);
+    }
+    f_end(c);
+    return refresh(c2, &FO);
+}
+
 /* one game on the engine: perkey fd >= 0 writes per-key records; text_at >= -1 writes the text state at that key */
 static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FILE *tf)
 {
@@ -381,6 +492,10 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
         if (m_setkey)
             m_setkey((unsigned) i + 1);
         c = f_step(c, &FO);
+        if (O.probes && !FO.done)
+            probe_all(c, &FO);
+        if (O.ckpt > 0 && !FO.done)
+            c = ckpt_transplant(c, i, &s);
         uint64_t m = __rdtsc();
         if (npoke)
             poke_apply(c, i, r);
@@ -1920,7 +2035,7 @@ static void usage(void)
     fprintf(stderr,
             "usage: phv certify LIST OUTDIR --lib DIR --dat DIR --ref LIB --stock-dat DIR --stock-digest SO [--jobs N]\n"
             "           [--fork-jobs N] [--bind-all] [--ignore STATE,...] [--timeout S] [--keep] [--rerun-cap N] [--fresh FRACTION]\n"
-            "           [--seed N] [--fault LOG:KEY:COMP,...] [--poke LOG:KEY:NAME,... --poke-lib SO]\n"
+            "           [--seed N] [--fault LOG:KEY:COMP,...] [--poke LOG:KEY:NAME,... --poke-lib SO] [--ckpt N] [--probes]\n"
             "       phv game fork|stock LOG [--perkey FILE] [--text-at K FILE] (same library options)\n"
             "       phv cmpkey FORK.pk STOCK.pk LOG [--fork-rc N] [--stock-rc N] [--ignore a,b]\n"
             "       phv id (the digest ids of --lib and --stock-digest)\n"
@@ -1952,6 +2067,8 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--keep")) O.keep = 1;
         else if (!strcmp(a, "--no-emu")) O.no_emu = 1;
         else if (!strcmp(a, "--bind-all")) O.bindall = 1, O.mode = "bind-all";
+        else if (!strcmp(a, "--ckpt")) O.ckpt = atoi(ARG());
+        else if (!strcmp(a, "--probes")) O.probes = 1;
         else if (!strcmp(a, "--ignore")) O.ignore = ARG();
         else if (!strcmp(a, "--rerun-cap")) O.rerun_cap = atoi(ARG());
         else if (!strcmp(a, "--fresh")) O.fresh = atof(ARG());

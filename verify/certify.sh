@@ -2,6 +2,7 @@
 # certify.sh quick|full LIBDIR [--jobs N] [--out DIR] [--ref-any]
 # certify.sh --corpus SPEC --lib LIBDIR [--dat DIR] [--ref LIB] [--stock-dat DIR] [--bind-all] [--jobs N] [--fork-jobs N] [--out DIR]
 #            [--controls N] [--rerun-cap N] [--fresh FRACTION] [--urandom-fixed] [--phv NAME] [--ref-any] [--no-hash] [--keep]
+#            [--ckpt N] [--probes] (engine side: a checkpoint transplant every N keys, every probe after every key)
 #            [--stock-digest SO] [--refs FILE] [--known FILE] [--aborts FILE] (pin files other than this checkout's are noted)
 # The digest-first stock differential (README.md): every game of SPEC on the engine library (LIBDIR/libpufferhack.so, which exports
 # ph_digest; game data LIBDIR/dat) and on untouched stock NLE 0.9.0 (stock/build.sh's reference), one process per core on each
@@ -16,7 +17,7 @@
 # main run, and every negative control caught (--controls N, default 3: N faults planted in the comparison and N real state faults
 # poked into the live engine game, in 2N identical games; fewer identical games voids the run). --controls 0: UNCONTROLLED, exit 4.
 # A run that would pass with --refs, --known, --aborts other than this checkout's, or --ref-any, reports UNPINNED, exit 5.
-# SPEC: ci (11 corpora, 10,312 games), ci+excluded (+ keys_excluded, 10,320), NAME[,NAME...] (corpora of corpora/regress.tsv and
+# SPEC: ci (12 corpora, 10,546 games), ci+excluded (+ keys_excluded, 10,554), NAME[,NAME...] (corpora of corpora/regress.tsv and
 # of the fetched manifests in CORPORA_DATA, default corpora/data), a manifest (corpus, log relative to the manifest, sha256, keys),
 # a NAME.manifest.tsv table (logs in its directory's NAME/), or a list file (one key log per line).
 # quick: the regression corpus and ci+excluded in default and bind-all modes, plus the special-mode regression tests (pinned
@@ -43,6 +44,9 @@ if [ "$1" = quick ] || [ "$1" = full ]; then
         "regress_bindall|PASS|--corpus regress,regress_bindall --bind-all --fork-jobs 1"
         "ci|PASS|--corpus ci+excluded"
         "ci_bindall|PASS|--corpus ci+excluded --bind-all"
+        "ci_ckpt|PASS|--corpus ci+excluded --ckpt 97 --probes"
+        "regress_ckpt|PASS|--corpus regress_ckpt,regress_probe --ckpt 97 --probes --fork-jobs 1 --controls 1"
+        "regress_ckpt_bindall|PASS|--corpus regress_ckpt --ckpt 97 --probes --bind-all --fork-jobs 1 --controls 1"
         "urandom|PASS|--corpus regress_urandom --urandom-fixed --controls 1"
         "urandom_bindall|PASS|--corpus regress_urandom --urandom-fixed --controls 1 --bind-all"
         "badoptions|UNCONTROLLED|--corpus regress_pre --phv phv_pre --fork-jobs 1 --fresh 0 --controls 0"
@@ -69,7 +73,7 @@ fi
 
 SPEC=; LIB=; DAT=; REF=$V/stock/build/ref/libnethack.so; SDAT=$V/stock/build/ref/nethackdir; SDIG=$BIN/phd_stock.so; MODE=default
 JOBS=$(nproc); FJ=; OUT=; CONTROLS=3; HASH=1; KEEP=; CAP=500; FRESH=0.005; REFS=$V/refs.toml; ABORTS=$V/stock/aborts.tsv
-KNOWN=$V/known.tsv; PHV=phv; REFANY=0; URAND=0
+KNOWN=$V/known.tsv; PHV=phv; REFANY=0; URAND=0; ENGX=
 while [ $# -gt 0 ]; do case $1 in
   --corpus) SPEC=$2; shift 2;; --ref) REF=$2; shift 2;; --lib) LIB=$2; shift 2;; --dat) DAT=$2; shift 2;;
   --stock-dat) SDAT=$2; shift 2;; --stock-digest) SDIG=$2; shift 2;; --bind-all) MODE=bind-all; shift;;
@@ -77,6 +81,7 @@ while [ $# -gt 0 ]; do case $1 in
   --rerun-cap) CAP=$2; shift 2;; --fresh) FRESH=$2; shift 2;; --refs) REFS=$2; shift 2;; --aborts) ABORTS=$2; shift 2;;
   --known) KNOWN=$2; shift 2;; --phv) PHV=$2; shift 2;; --ref-any) REFANY=1; shift;; --urandom-fixed) URAND=1; shift;;
   --no-hash) HASH=0; shift;; --keep) KEEP=--keep; shift;;
+  --ckpt) ENGX="$ENGX --ckpt $2"; shift 2;; --probes) ENGX="$ENGX --probes"; shift;;
   *) echo "certify.sh: unknown argument $1" >&2; exit 2;; esac; done
 [ -n "$SPEC" ] && [ -n "$LIB" ] || { echo "usage: certify.sh --corpus SPEC --lib LIBDIR ... | certify.sh quick|full LIBDIR (see the header)" >&2; exit 2; }
 [ -n "${PHV_FAULT+x}${PHV_POKE+x}" ] && { echo "certify.sh: PHV_FAULT / PHV_POKE are set in the environment; controls are planted by this script only" >&2; exit 2; }
@@ -97,7 +102,7 @@ python3 -I - "$SPEC" "$V/corpora" "$CD" "$OUT/games.tsv" "$HASH" "$JOBS" > "$OUT
 import hashlib, os, sys
 from concurrent.futures import ProcessPoolExecutor
 spec, cv, cd, out, dohash, jobs = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] == '1', int(sys.argv[6])
-CI = 'keys_both keys_champ keys_fz2wiz keys_fz2plain keys_scen keys_cov keys_cov2 keys_cov3 keys_cov4 keys_cov5 keys_cov6'.split()
+CI = 'keys_both keys_champ keys_fz2wiz keys_fz2plain keys_scen keys_cov keys_cov2 keys_cov3 keys_cov4 keys_cov5 keys_cov6 keys_fz3'.split()
 def h(p):
     try: return hashlib.sha256(open(p, 'rb').read()).hexdigest()
     except OSError: return 'MISSING'
@@ -160,7 +165,7 @@ PID=$(pin digest id); PAID=$(pin digest adapter_id); PREF=$(pin stock library_sh
 ENVL=$(env | grep -E '^(NH_|NLE_|PHV_|LD_PRELOAD|LD_LIBRARY_PATH|MALLOC_|GLIBC_TUNABLES)' | sort | tr '\n' ' ')
 say "engine  $LIB/libpufferhack.so $(sha $LIB/libpufferhack.so)$([ -s $LIB/SOURCE ] && echo " source $(cut -c1-12 $LIB/SOURCE)"), data $DAT"
 say "stock   $REF ${RSHA:0:16}$([ "$RSHA" = "$PREF" ] && echo ' (the pinned reference)' || echo " (NOT the pinned reference ${PREF:0:16})"), data $SDAT"
-say "harness $PHV $(sha $P), phd_stock.so $(sha $SDIG), certify.sh $(sha $V/certify.sh), refs $REFS $(sha $REFS 2> /dev/null), known $(sha $KNOWN 2> /dev/null), mode $MODE"
+say "harness $PHV $(sha $P), phd_stock.so $(sha $SDIG), certify.sh $(sha $V/certify.sh), refs $REFS $(sha $REFS 2> /dev/null), known $(sha $KNOWN 2> /dev/null), mode $MODE${ENGX:+ (engine side:$ENGX)}"
 OVR=$(for x in "--refs $REFS $V/refs.toml" "--known $KNOWN $V/known.tsv" "--aborts $ABORTS $V/stock/aborts.tsv"; do
   set -- $x; [ "$(realpath -m "$2")" = "$(realpath -m "$3")" ] || printf ' %s %s %s' "$1" "$2" "$(sha "$2" 2> /dev/null)"; done)
 [ -n "$OVR" ] && say "pins    NOTE not this checkout's:$OVR"
@@ -173,7 +178,7 @@ say "digest  PASS one definition on both sides, the pinned one (ph_digest id $FI
 # 3. both sides, compare, reruns
 EXTRA=; [ $MODE = bind-all ] && EXTRA="--bind-all --ignore obs.bl"; [ -n "$FJ" ] && EXTRA="$EXTRA --fork-jobs $FJ"
 "$P" certify "$OUT/games.tsv" "$OUT" --lib "$LIB" --dat "$DAT" --ref "$REF" --stock-dat "$SDAT" --stock-digest "$SDIG" \
-  --jobs "$JOBS" --rerun-cap "$CAP" --fresh "$FRESH" $EXTRA $KEEP 2> "$OUT/phv.log" > "$OUT/phv.out"; RC=$?
+  --jobs "$JOBS" --rerun-cap "$CAP" --fresh "$FRESH" $EXTRA $ENGX $KEEP 2> "$OUT/phv.log" > "$OUT/phv.out"; RC=$?
 [ $RC = 0 ] || fail "stock   FAIL phv exited $RC ($OUT/phv.log)"
 
 # 4. verdict: every game identical, aborted on both sides as stock/aborts.tsv says, or differing exactly as known.tsv says
@@ -194,7 +199,7 @@ if [ "$CONTROLS" -gt 0 ]; then
     awk -F'\t' '{print $2"\t"$3"\t0"}' "$OUT/controls.tsv" > "$OUT/controls_games.tsv"
     "$P" certify "$OUT/controls_games.tsv" "$OUT/controls" --lib "$LIB" --dat "$DAT" --ref "$REF" --stock-dat "$SDAT" \
       --stock-digest "$SDIG" --jobs $((CONTROLS * 4 < JOBS ? CONTROLS * 4 : JOBS)) --fresh 0 --fault "$F" --poke "$K" --poke-lib "$PL" \
-      $([ $MODE = bind-all ] && echo "--bind-all --ignore obs.bl") > /dev/null 2> "$OUT/controls.log"
+      $([ $MODE = bind-all ] && echo "--bind-all --ignore obs.bl") $ENGX > /dev/null 2> "$OUT/controls.log"
     python3 -I "$V/tools/controls.py" check "$OUT" | tee -a "$OUT/summary.txt"; CRC=$?
   fi
 fi

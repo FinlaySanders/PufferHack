@@ -453,13 +453,17 @@ def corpus_lists(vdir, mode, extra=None):
         d = os.path.dirname(os.path.abspath(m))
         return [(r[0], os.path.join(d, r[1]), int(r[3])) for r in (l.rstrip('\n').split('\t') for l in open(m))
                 if r[0] and not r[0].startswith('#')]
-    sel = ['regress'] + (['regress_bindall'] if mode == 'bindall' else []) + \
-        'keys_both keys_champ keys_fz2wiz keys_fz2plain keys_scen keys_cov keys_cov2 keys_cov3 keys_cov4 keys_cov5 keys_cov6 keys_excluded'.split()
-    rows = table(os.path.join(cv, 'regress.tsv')) + table(os.path.join(cv, 'data', 'ci.tsv'))
+    sel = ['regress'] + (['regress_bindall'] if mode == 'bindall' else []) + (['regress_ckpt', 'regress_probe'] if mode == 'ckpt' else []) + \
+        'keys_both keys_champ keys_fz2wiz keys_fz2plain keys_scen keys_cov keys_cov2 keys_cov3 keys_cov4 keys_cov5 keys_cov6 keys_fz3 keys_excluded'.split()
+    rows = table(os.path.join(cv, 'regress.tsv')) + table(os.path.join(cv, 'data', 'ci.tsv')) + \
+        (table(os.path.join(cv, 'data', 'fuzz.tsv')) if os.path.exists(os.path.join(cv, 'data', 'fuzz.tsv')) else [])
     # games that end in a panic on stock too (stock/aborts.tsv) end the recording process: they stay out
     ab = {l.split('\t')[0] for l in open(os.path.join(vdir, 'stock', 'aborts.tsv')) if l.strip() and not l.startswith('#')}
     keep = lambda p: not any(p.endswith('/' + a + '.keys') for a in ab)
     return [(p, k) for c in sel for (cc, p, k) in rows if cc == c and keep(p)]
+
+
+MODEARGS = {'default': [], 'extra': [], 'bindall': ['--bind-all'], 'ckpt': ['--ckpt', '97', '--probes']}
 
 
 def shard(rows, n):
@@ -481,7 +485,7 @@ def run(a):
     ap.add_argument('tree'), ap.add_argument('out')
     ap.add_argument('--verify', required=True), ap.add_argument('--dat', required=True)
     ap.add_argument('--jobs', type=int, default=os.cpu_count()), ap.add_argument('--sample', type=int, default=0)
-    ap.add_argument('--modes', default='default,bindall'), ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--modes', default='default,bindall,ckpt'), ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--only', default='')
     ap.add_argument('--extra', default='', help='a list of key logs: mode "extra" (add it to --modes)')
     ap.add_argument('--cap', type=int, default=0, help='games per mode before a mutant counts as survived-cap (0: every game)')
@@ -511,7 +515,7 @@ def run(a):
             t0 = time.time()
             def rec(d):
                 r = subprocess.run([phv, 'mutant', os.path.join(d, 'list.txt'), d, '--lib', lib, '--dat', o.dat, '--record'] +
-                                   (['--bind-all'] if m == 'bindall' else []), capture_output=True, text=True)
+                                   MODEARGS[m], capture_output=True, text=True)
                 if r.returncode == 0:
                     open(os.path.join(d, 'done'), 'w').write(r.stdout)
                 return d, r.returncode, r.stdout.strip()[-200:] + r.stderr.strip()[-300:]
@@ -547,7 +551,7 @@ def run(a):
         lst = os.path.join(d, 'list.txt')
         open(lst, 'w').write(path + '\n')
         r = subprocess.run([os.path.join(o.verify, 'certify.sh'), '--corpus', lst, '--lib', lib, '--dat', o.dat, '--jobs', '1',
-                            '--out', os.path.join(d, 'out')] + (['--bind-all'] if m == 'bindall' else []),
+                            '--out', os.path.join(d, 'out')] + MODEARGS[m],
                            env=dict(os.environ, PH_MUT=str(k)), capture_output=True, text=True)
         txt = r.stdout + r.stderr
         return r.returncode != 0, txt.strip().split('\n')[-1][:200] if txt.strip() else f'rc {r.returncode}'
@@ -571,7 +575,7 @@ def run(a):
                     os.makedirs(os.path.dirname(of), exist_ok=True)
                     open(of, 'w').write('\n'.join(map(str, order)) + '\n')
                     p = subprocess.Popen([phv, 'mutant', os.path.join(d, 'list.txt'), d, '--lib', lib, '--dat', o.dat, '--order', of] +
-                                         (['--bind-all'] if m == 'bindall' else []), env=dict(os.environ, PH_MUT=str(k)),
+                                         MODEARGS[m], env=dict(os.environ, PH_MUT=str(k)),
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                     out, _ = p.communicate()
                     shutil.rmtree(f'/dev/shm/phv1_{p.pid}', ignore_errors=True)
@@ -588,6 +592,8 @@ def run(a):
                         say(f'mutant {k}: {m} {s[gi]} differs from the record but the verifier passes it ({why})')
                         order = order[order.index(gi) + 1:]
                         continue
+                    if p.returncode == 5:  # phv --ckpt: the checkpoint did not load, which the verifier reports as a difference
+                        return k, 'killed:ckptload', f'{m} shard {j} after {games} games'
                     if p.returncode != 0:
                         return k, f'error:rc{p.returncode}', f'{m} shard {j}'
                     games += len(order)

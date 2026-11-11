@@ -80,13 +80,14 @@ on the engine: equal on every line stock wrote before it aborted.
 | `regress_bindall` | 1 | 1,802 | in the repository | `m_bare_35_fz`: bind-all mode only (see "What PASS does not cover") |
 | `regress_urandom` | 6 | 230 | in the repository | the seeding logs (reseed=1 games, their reseed=0 controls, the set_seed log); reseed=1 needs /dev/urandom pinned on both sides |
 | `regress_setseed`, `regress_pre`, `regress_ckpt`, `regress_probe` | 1, 3, 3, 1 | | in the repository | the special modes below |
-| `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
-| `keys_excluded` | 8 | 30,844 | same asset | 8 games kept as a corpus of their own; `ci+excluded`, all 10,320, is what the stock-diff harness's ci.sh ran |
+| `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | with `keys_fz3` below, the quick tier's `ci`; the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
+| `keys_fz3` | 234 | 493,037 | `pufferhack-corpus-fuzz.tar.gz` (0.3 MB) | `fuzz.sh`'s games: each ran changed code no earlier game ran; part of `ci` |
+| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (10,554 games) is what the quick tier runs |
 | `keys_reach`, `keys_reach_r1` | 3,222 + 2,778 | 10,041,217 | `pufferhack-corpus-reach.tar.gz` (7 MB) | the reach audit's generated games: quests, Sokoban, Minetown, the Planes, artifacts, shops |
 | `keys_trained` | 1,995 | 17,659,805 | `pufferhack-corpus-trained.tar.gz` (7 MB) | games of a trained agent (champion policy, 1B steps), recorded through PufferLib's NetHack env |
 
 **How each log is checked.**
-- `corpora/regress.tsv` and each release manifest (`ci.tsv`, `reach.tsv`, `trained.tsv`) give every log's sha256.
+- `corpora/regress.tsv` and each release manifest (`ci.tsv`, `reach.tsv`, `trained.tsv`, `fuzz.tsv`) give every log's sha256.
 - `corpora/assets.tsv` pins each tarball's sha256 and its manifest's sha256.
 - `fetch.sh` checks all three levels before it keeps anything.
 - `certify.sh` checks the manifest and every log again on every run.
@@ -108,6 +109,8 @@ has one line per run and the tier's result. The tier passes when every run gives
 | `regress` | quick | `regress`, default mode, one engine process (`--fork-jobs 1`: a flag leaking from one game into the next shows) | PASS |
 | `regress_bindall` | quick | `regress` + `regress_bindall`, bind-all mode, one engine process | PASS |
 | `ci`, `ci_bindall` | quick | `ci+excluded`, both modes | PASS |
+| `ci_ckpt` | quick | `ci+excluded`, default mode, with a checkpoint transplant every 97 keys and every probe after every key (`--ckpt 97 --probes`): checkpoints and probes as the trainer uses them must not move the game | PASS |
+| `regress_ckpt`, `regress_ckpt_bindall` | quick | `regress_ckpt` + `regress_probe` with `--ckpt 97 --probes`, then `regress_ckpt` in bind-all mode, one engine process | PASS |
 | `urandom`, `urandom_bindall` | quick | `regress_urandom` with `build/urandom_fixed.so` preloaded: /dev/urandom reads as a fixed seed on both sides | PASS |
 | `badoptions`, `badoptions_bindall` | quick | `regress_pre` with `phv_pre`: options NetHack rejects, each with a wait before any hero exists | UNCONTROLLED (see below) |
 | `setseed` | quick | `tools/setseed.sh`: `nle_set_seed` before key 3 on both sides, 4 seed tuples × 2 modes (`phv_seed`) | PASS |
@@ -210,9 +213,6 @@ caught, and every rerun reproduced the main run.
 ## What PASS does not cover
 
 - **Other inputs.** Games outside the corpora: PASS is evidence about these games, not a proof about all games.
-- **Checkpoints and probes.** The stock-diff harness's third mode (`PROBES=1 CKPT_EVERY=97`) has no fast equivalent here. It
-  transplants a checkpoint every 97 keys and calls every probe after every key, and it still needs that harness (see the
-  special modes below). The trainer calls probes on every step.
 - **status_updates in default mode.** Stock fills blstats only through its status pipeline, so default mode deletes
   `!status_updates` from stock's options: it compares a `!status_updates` log on the engine against stock with status on. A
   game whose play depends on that option differs there by construction.
@@ -260,20 +260,30 @@ would catch going wrong.
 - Every kept game is certified against stock.
 - `tools/mutate.py run --modes extra --extra LIST` replays mutants on the kept games.
 
-First run, on the quick tier:
-- **Mutants:** 10,064, on 110 files.
-- **Caught:** 4,300. 734 of them by a crash or a timeout.
-- **Survived:** 2,317. 1,685 of these stopped at the cap of 300 games per mode, so the score is a lower bound.
-- **Unreached:** 3,447 (34%), on lines no game of the tier runs. The largest are `nle.c` (330: the probes and C API that the
-  trainer calls on every step, see "Checkpoints and probes" above), `restore.c` (130), `cmd.c` (112) and `save.c` (108).
-- **Score:** 65.0% of the reached mutants caught.
-- **Survivors:** in a sample of 36, most sit in performance code where no mutation can change play (caches, shared tables,
-  pools, option parsing). About a third are states the corpora never produce, such as strength above 18/07 or a dig
-  resumed after an interruption.
-- **Fuzzer:** 600,000 games kept 152 that reach code no corpus game runs, lifting reached mutant sites from 6,617 to 6,985.
-  All 152 play identically on stock. One ends in stock's teardown panic after its last key, as `g000558` does.
-- **With the fuzzer's games:** 387 more mutants are caught, 239 of them previously unreached. That lifts the score to 67.1%
-  and drops the unreached count to 3,083.
+**`fuzz.sh`** starts from recorded games too: by default the trained-policy and reach corpora, without the games stock aborts
+on and the known differences, since continuing those would only differ for the known reason. It plays each game in a child
+process. A game that panics or crashes keeps its keys up to that point and is certified like the others: a panic stock
+shares is no finding, but a crash only the engine has would be one.
+
+Results on 2026-11-11 (10,064 mutants on 110 files; quick tier in default, bind-all and checkpoint-and-probe modes, plus the
+fuzzer's games):
+- **Caught:** 5,469, which is 65.5% of the 8,349 mutants some game reaches. Some were caught by a crash, a timeout, or a
+  checkpoint that no longer loads.
+- **Survived:** 2,880. Some stopped at the cap of 300 games per mode, so the score is a lower bound. The largest groups are
+  in `nle.c` (331) and `nle_ckpt.c` (220), where a probe's or checkpoint's return value can change without touching play,
+  and stock has nothing to compare it with. Then come `winrl.cc` (259), `monmove.c` (225) and `options.c` (180), mostly
+  fast paths, caches and option parsing, where no mutation can change play. About a third of the survivors sampled are
+  states the corpora never produce, such as strength above 18/07 or a dig resumed after an interruption.
+- **Unreached:** 1,715 (17%), down from 3,447 (34%) without checkpoint mode and the fuzzer's games. The largest are
+  `monmove.c`, `vision.c` and `nle_ckpt.c` (about 100 each), save and restore, and `pufferhack.c` (74), the public API that
+  `phv` does not call (`make test` covers it).
+- **Checkpoint-and-probe mode:** 531 of the catches came from it. 261 are in `nle_ckpt.c`.
+- **Fuzzer:** three rounds of 600,000 games kept 234 games that reach new code. All play identically on stock. They make up
+  `keys_fz3` and are part of `ci`.
+  - 28 games ended in a panic stock has too: quest portals, wizard-mode level teleports, and the teardown panic of
+    `g000558`.
+  - One game continued the known difference D4 (`x_invoke_3_fz`) and diverged at its key, so the fuzzer now skips the
+    games `known.tsv` lists.
 
 ## Special-mode regression tests
 
@@ -285,8 +295,8 @@ Some of the regression logs need more than a plain replay. Each needs the follow
 | `seeds/f2_setseed` with `nle_set_seed` | the call before key 3 on both sides (`phv_seed` = `phv.c` + `src/phv_seed.patch`, `SETSEED=K,core,disp,reseed,lgen`) | yes: `setseed` |
 | the seeding API | several games in one process, the API from other threads (`src/seedapi.c`) | yes: `seedapi` |
 | `badoptions/*` (3) | a digest before the hero exists. The state digest reads `youmonst.data` (via ACURR) and would crash both sides. `phv_pre` (`src/phv_pre.patch`) digests the digest line and the raw observation buffers until `in_normal_game`, and names the options file by its content, so the error text, which names the file, matches | yes: `badoptions`, `badoptions_bindall` (UNCONTROLLED) |
-| `ckptrender/*` (3) | checkpoint mode: a checkpoint transplant every 97 keys (stock-diff `sjob.sh` with `CKPT_EVERY=97`). The `ckpt_bindall_*` logs also need `REPLAY_BIND_ALL=1 STATE_IGNORE=obs.bl`; `ckpt_probes_*` also needs `PROBES=1 STOCK_STATUS_UPDATES=1`. Expected: IDENTICAL \| STATE_IDENTICAL | no: needs the stock-diff harness |
-| `weightprobe/x_drain_2_fz2` | probe mode: every probe after every key (stock-diff `fork_replay_env` with `PROBES=1`, also `PROBE_MASK=0x8000` for `nle_weight` alone), against stock with status_updates, `obs.bl` compared. Expected: IDENTICAL \| STATE_IDENTICAL. The fix's wider check compared `struct nh_ctx` before and after every `nle_weight` call over 63 reach and ci logs. | no: needs the stock-diff harness |
+| `ckptrender/*` (3) | checkpoint mode: a checkpoint transplant every 97 keys and every probe after every key (`--ckpt 97 --probes`); the `ckpt_bindall_*` logs also in bind-all, where `obs.bl` is not compared. Expected: IDENTICAL \| STATE_IDENTICAL | yes: `regress_ckpt`, `regress_ckpt_bindall` |
+| `weightprobe/x_drain_2_fz2` | probe mode: every probe after every key (`--probes`), against stock with status_updates (default mode), `obs.bl` compared. Expected: IDENTICAL \| STATE_IDENTICAL. The fix's wider check compared `struct nh_ctx` before and after every `nle_weight` call over 63 reach and ci logs. | yes: `regress_ckpt` |
 
 `corpora/regress/README.md` describes each group, its fix and how it failed before.
 
