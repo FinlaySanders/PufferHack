@@ -25,7 +25,7 @@ NLE_BUILD_EPOCH ?= 1788913779
 LTOFLAGS = -flto=auto -fno-fat-lto-objects
 WARN = -Wno-deprecated-non-prototype -Wno-unused-variable
 DEFS = -DDEFAULT_WINDOW_SYS='"rl"' -DDLB -DGCC_WARN -DHACKDIR='"$(HACKDIR)"' -DNOCLIPPING -DNOCWD_ASSUMPTIONS -DNOMAIL \
-  -DNOTPARMDECL
+  -DNOTPARMDECL $(XDEFS)
 INCS = -Iinclude -I$(BUILD)/include -Isrc/third_party/libtmt -Isrc/third_party/fcontext/include
 O = $(BUILD)/obj
 U = $(BUILD)/util
@@ -45,7 +45,7 @@ DATDLB = $(DATHELP) dungeon tribute bogusmon data engrave epitaph oracles option
 TOOLS = $(addprefix $(U)/,makedefs dgn_comp lev_comp dlb mkcanon)
 HDRS = $(wildcard include/*.h)
 
-.PHONY: all lib data install clean test verify bench
+.PHONY: all lib data install clean test verify bench shadow
 all: lib data
 lib: $(BUILD)/libpufferhack.so
 data: $(BUILD)/dat/nhdat
@@ -129,6 +129,10 @@ clean:
 # the stock differential's tools and the stock reference (cmake and the NLE 0.9.0 sdist): verify/README.md
 verify: all
 	$(MAKE) -C verify all stock
+
+# the check build: every cache audited against stock's state after every key (src/ph_shadow.c), in build-shadow/
+shadow:
+	$(MAKE) BUILD=build-shadow XDEFS=-DPH_SHADOW all
 
 # the throughput benchmark: bench/README.md
 bench: all bench/phbench

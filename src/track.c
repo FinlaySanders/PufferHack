@@ -102,3 +102,17 @@ register int x, y;
 }
 
 /*track.c*/
+
+#ifdef PH_SHADOW
+/* src/ph_shadow.c: the track entries within one square of (x, y), counted from the track itself */
+int
+ph_shadow_track_count(int x, int y)
+{
+    int i, n = 0;
+
+    for (i = 0; i < utcnt; i++)
+        if (abs(utrack[i].x - x) <= 1 && abs(utrack[i].y - y) <= 1)
+            n++;
+    return n;
+}
+#endif

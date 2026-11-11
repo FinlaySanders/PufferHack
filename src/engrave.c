@@ -1381,3 +1381,7 @@ blengr(VOID_ARGS)
 }
 
 /*engrave.c*/
+
+#ifdef PH_SHADOW
+struct engr *ph_shadow_engr_walk(int x, int y) { return nh_engr_walk((xchar) x, (xchar) y); } /* src/ph_shadow.c */
+#endif

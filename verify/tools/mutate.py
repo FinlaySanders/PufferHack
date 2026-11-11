@@ -12,7 +12,7 @@ the game reached it and is true only for the active mutant, so one build serves 
 import os, re, sys, json, shutil, subprocess, hashlib
 
 LIBDIRS = ['src', 'win/tty', 'win/rl']
-SKIP = {'src/ph_digest.c', 'src/ph_mut.c'}  # the digest is the verifier's instrument, not the engine under test
+SKIP = {'src/ph_digest.c', 'src/ph_mut.c', 'src/ph_shadow.c'}  # the digest is the verifier's instrument, not the engine under test
 STOCKDIRS = ['src', 'sys/unix', 'sys/share', 'win/tty', 'win/rl', 'win/share']
 TYPEKW = set('''int char long short unsigned signed float double void struct union enum const static register volatile extern
 auto boolean schar uchar xchar coord size_t ssize_t uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t

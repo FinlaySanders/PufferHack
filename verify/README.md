@@ -285,6 +285,27 @@ fuzzer's games):
   - One game continued the known difference D4 (`x_invoke_3_fz`) and diverged at its key, so the fuzzer now skips the
     games `known.tsv` lists.
 
+## The check build
+
+`make shadow` builds the engine into `build-shadow/` with `-DPH_SHADOW`. After every key, `nle_step` calls
+`ph_shadow_audit()` (`src/ph_shadow.c`). It recomputes each cache the engine keeps beside stock's state from that state
+alone, and on a mismatch exits with status 86, naming the cache, the cell and both values. The message goes to stderr
+(`phv` keeps it with `PHV_STDERR=1`) and, with `PH_SHADOW_LOG=FILE`, to FILE.
+
+A verifier run on the check build (`verify/certify.sh quick build-shadow`) therefore fails at the key where a cache stopped
+telling the truth, whether or not the game has used the wrong value yet. Nothing in the audit writes game state or draws a
+random number, so the check build plays every game exactly as the release build does.
+
+Audited so far:
+- the movement summaries: per-cell piles, traps, gas, objects, engravings, track, shop bits and the column bitmaps;
+- the object categories, against the reference classifier;
+- the terrain plane;
+- the inventory memos: hidden gold, leash count, carried weight and gold;
+- the deepest-level memo;
+- the object-knowledge mirror.
+
+The quick and full tiers pass on it.
+
 ## Special-mode regression tests
 
 Some of the regression logs need more than a plain replay. Each needs the following.

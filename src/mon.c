@@ -4746,3 +4746,9 @@ boolean usmellmon(mdat) struct permonst *mdat;
 }
 
 /*mon.c*/
+
+#ifdef PH_SHADOW
+/* the check build's access to this file's movement classifiers (src/ph_shadow.c) */
+unsigned int ph_shadow_pile_bits(int typ) { return nh_move_pile(typ); }
+unsigned char ph_shadow_objcat(const struct obj *o, unsigned char *ref) { *ref = nh_objcat_ref(o); return nh_objcat(o); }
+#endif

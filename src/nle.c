@@ -1426,6 +1426,12 @@ nle_step(nle_ctx_t *nle, nle_obs *obs)
     nle->generatorcontext = t.ctx;
     nle->done = (t.data == NULL);
     obs->done = nle->done;
+#ifdef PH_SHADOW
+    if (!nle->done) {
+        extern void ph_shadow_audit(void);
+        ph_shadow_audit(); /* the check build: every cache against stock's state (src/ph_shadow.c) */
+    }
+#endif
 
     if (nle->has_ttyrec) {
         /* NLE ttyrec version 3 stores the action and in-game score in
