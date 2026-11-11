@@ -57,7 +57,7 @@ hardware thread). `--out DIR` sets where results go (default `verify/runs/`).
 - it notes when the compiler is not `compiler`.
 
 With the pinned compiler, gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), the library is byte-identical to the reference every
-earlier certification used: sha256 f0b4a412a8a3aa2f…. It installs to `stock/build/ref/` (`libpufferhack.so`, `nethackdir/`).
+earlier certification used: sha256 f0b4a412a8a3aa2f…. It installs to `stock/build/ref/` (`libnethack.so`, `nethackdir/`).
 
 With another compiler, `build.sh` reports `STOCK_DIFFERS` and still installs what it built. `certify.sh` then refuses to run
 unless you pass `--ref-any`, and its summary says the reference is not the pinned one. Earlier checks found stock's games
@@ -237,6 +237,44 @@ caught, and every rerun reproduced the main run.
   the same way.
 - **Speed.** It is reported, not certified.
 
+## Measuring the verifier
+
+A PASS says the corpus games play identically. Two tools measure how much that covers: one runs deliberately broken builds,
+the other generates games that reach code the corpora miss.
+
+**`mutate.sh RUN [--jobs N] [--sample N] [--modes default,bindall]`** measures how much of the changed code the quick tier
+would catch going wrong.
+- `tools/mutate.py` writes a mutant for each line PufferHack changed from stock: a condition negated, one operator
+  swapped, an integer moved by one, or a statement deleted.
+- All the mutants compile into one library (mutant schemata). `PH_MUT=K` switches mutant K on at run time; without it the
+  library plays as the engine does, and the quick tier certifies that first.
+- `phv mutant` records every game's per-key hashes once, and which mutant sites each game reaches. Each mutant then replays
+  only the games that reach it, and stops at the first key that differs from the record. `certify.sh` confirms that
+  difference on that game.
+- `RUN/report.md` gives the score per file and lists the surviving mutants.
+
+**`fuzz.sh TREE RUN [--jobs N] [--games N]`** generates games that reach changed code no corpus game reaches.
+- `src/phfuzz.c` plays games with a prompt-aware random policy. In wizard mode it also wishes, level-teleports, polymorphs
+  and creates monsters.
+- It keeps a game that runs a mutant site no earlier game ran. Half the games continue a kept game from a random key.
+- Every kept game is certified against stock.
+- `tools/mutate.py run --modes extra --extra LIST` replays mutants on the kept games.
+
+First run, on the quick tier:
+- **Mutants:** 10,064, on 110 files.
+- **Caught:** 4,300. 734 of them by a crash or a timeout.
+- **Survived:** 2,317. 1,685 of these stopped at the cap of 300 games per mode, so the score is a lower bound.
+- **Unreached:** 3,447 (34%), on lines no game of the tier runs. The largest are `nle.c` (330: the probes and C API that the
+  trainer calls on every step, see "Checkpoints and probes" above), `restore.c` (130), `cmd.c` (112) and `save.c` (108).
+- **Score:** 65.0% of the reached mutants caught.
+- **Survivors:** in a sample of 36, most sit in performance code where no mutation can change play (caches, shared tables,
+  pools, option parsing). About a third are states the corpora never produce, such as strength above 18/07 or a dig
+  resumed after an interruption.
+- **Fuzzer:** 600,000 games kept 152 that reach code no corpus game runs, lifting reached mutant sites from 6,617 to 6,985.
+  All 152 play identically on stock. One ends in stock's teardown panic after its last key, as `g000558` does.
+- **With the fuzzer's games:** 387 more mutants are caught, 239 of them previously unreached. That lifts the score to 67.1%
+  and drops the unreached count to 3,083.
+
 ## Special-mode regression tests
 
 Some of the regression logs need more than a plain replay. Each needs the following.
@@ -265,6 +303,8 @@ Some of the regression logs need more than a plain replay. Each needs the follow
 - `tools/controls.py` plans and checks the controls.
 - `tools/setseed.sh` and `tools/seedapi.sh` are the special runs.
 - `tools/compare_verdicts.py` compares two runs' verdict lines game by game.
+- `mutate.sh`, `tools/mutate.py` and `phv mutant` are the mutation runs. `fuzz.sh` and `src/phfuzz.c` are the coverage-guided
+  game generator.
 - `refs.toml` holds the pins: the sdist, the patch, the compiler, the `__FILE__` prefix and build stamp, the reference library
   and its data, and the digest and stock adapter ids.
 - `stock/build.sh` builds the reference; `stock/attknum.patch` is its patch; `stock/aborts.tsv` lists the reference's aborts.

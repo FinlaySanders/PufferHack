@@ -1,5 +1,6 @@
 # make -C verify [all|stock|poke|clean]: the stock differential's tools, in verify/build
-#   all    phv (the verifier), phv_seed and phv_pre (phv with the special-mode patches), urandom_fixed.so, seedapi
+#   all    phv (the verifier), phv_seed and phv_pre (phv with the special-mode patches), urandom_fixed.so, seedapi, phfuzz
+#          (the coverage-guided game generator, fuzz.sh)
 #   stock  the stock reference (stock/build.sh: NLE 0.9.0's sdist + attknum, CMake Release, gcc) and phd_stock.so, the digest
 #          compiled against stock's headers and linked to it
 #   poke   LIBDIR=DIR POKE=FILE: the state-perturbation control for the engine library in DIR, against this checkout's headers
@@ -19,12 +20,16 @@ NHDEFS = -DDEFAULT_WINDOW_SYS='"rl"' -DDLB -DGCC_WARN -DHACKDIR='"/nonexistent"'
 sha16 = $(shell cat $(1) | sha256sum | cut -c1-16)
 
 .PHONY: all stock poke clean
-all: $(B)/phv $(B)/phv_seed $(B)/phv_pre $(B)/urandom_fixed.so $(B)/seedapi
+all: $(B)/phv $(B)/phv_seed $(B)/phv_pre $(B)/urandom_fixed.so $(B)/seedapi $(B)/phfuzz
 stock: $(S)/ref/libnethack.so $(B)/phd_stock.so
 
 $(B)/phv: src/phv.c src/keylog.h $(ROOT)/include/ph_digest.h $(ROOT)/include/nletypes.h
 	@mkdir -p $(B)
 	$(CC) $(OPT) -Wall -Wno-unused-function -Wno-format-truncation $(INC) -rdynamic -o $@ $< -ldl
+
+$(B)/phfuzz: src/phfuzz.c src/keylog.h $(ROOT)/include/nletypes.h
+	@mkdir -p $(B)
+	$(CC) $(OPT) -Wall -Wno-unused-function -Wno-format-truncation $(INC) -o $@ $< -ldl
 
 $(B)/phv_%.c: src/phv.c src/phv_%.patch
 	@mkdir -p $(B)

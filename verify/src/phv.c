@@ -265,6 +265,30 @@ static void fault_apply(int i, uint64_t *v)
             v[fault_comp[f]] ^= 1;
 }
 
+/* mutation runs (phv mutant): a running hash of every compared component per key, recorded for the unmutated build or
+   compared with that record; the schemata library's reach record says which mutant sites each game ran */
+static int mk_mode, mk_gi; /* 1 record, 2 compare */
+static uint64_t mk_c, *mk_base;
+static long mk_pos, mk_end;
+static FILE *mk_out;
+static void (*m_reset)(void), (*m_setkey)(unsigned);
+static void mk_key(const uint64_t *v, int st)
+{
+    uint64_t c = mk_c; /* every component fold() chains: the digest line, and the state line when there is one */
+    for (int k = 0; k < (st ? PHD_NCOMP : PHD_NDIG); k++)
+        c = chainmix(c, v[k]);
+    mk_c = c = chainmix(c, (uint64_t) st);
+    if (mk_mode == 1)
+        fwrite(&c, sizeof c, 1, mk_out);
+    else if (mk_pos >= mk_end || mk_base[mk_pos] != c) {
+        printf("DIFF %d %ld\n", mk_gi, mk_pos);
+        fflush(stdout);
+        hd_rmtree(g_wd);
+        _exit(3);
+    }
+    mk_pos++;
+}
+
 /* one game on the engine: perkey fd >= 0 writes per-key records; text_at >= -1 writes the text state at that key */
 static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FILE *tf)
 {
@@ -332,6 +356,8 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
     struct pk pk;
     if (f_ws)
         memset(f_ws, 0, f_wsz());
+    if (m_reset)
+        m_reset();
     nle_ctx_t *c = f_start(&FO, NULL, &s);
     uint64_t a = __rdtsc();
     f_dig(c, &FO, PHD_STATE, f_ws, (unsigned long long *) v);
@@ -339,6 +365,8 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
     v[PHD_KEY] = keycomp(-1, -1);
     fault_apply(-1, v);
     fold(r, v, 1);
+    if (mk_mode)
+        mk_key(v, 1);
     if (pkfd >= 0) {
         pk.i = -1, pk.key = -1, pk.st = 1, pk.pad = 0;
         memcpy(pk.v, v, sizeof v);
@@ -350,6 +378,8 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
     for (int i = 0; i < K.nkeys && !FO.done; i++) {
         FO.action = K.keys[i];
         a = __rdtsc();
+        if (m_setkey)
+            m_setkey((unsigned) i + 1);
         c = f_step(c, &FO);
         uint64_t m = __rdtsc();
         if (npoke)
@@ -361,6 +391,8 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
         v[PHD_KEY] = keycomp(i, K.keys[i]);
         fault_apply(i, v);
         fold(r, v, st);
+        if (mk_mode)
+            mk_key(v, st);
         if (pkfd >= 0) {
             pk.i = i, pk.key = K.keys[i], pk.st = (uint32_t) st;
             memcpy(pk.v, v, sizeof v);
@@ -1758,6 +1790,130 @@ static int certify(const char *list, const char *outdir)
     return 0;
 }
 
+/* phv mutant LIST DIR: the fork side over LIST's games in one process. --record writes DIR/keys.bin (every key's running
+   hash), DIR/index.tsv (game, first record, records, ns, log) and DIR/reach.bin ((game, site, first key) per reached site of a
+   schemata library); without it, the games DIR/order lists (indices into LIST, default all) are compared with that record:
+   "DIFF game record" and exit 3 at the first difference, else "SAME n". A crash or a timeout (SIGALRM) ends the process. */
+static int mutant_run(const char *list, const char *dir, int record, const char *order)
+{
+    char p[4200], **logs = NULL;
+    int n = 0, cap = 0;
+    FILE *f = fopen(list, "r");
+    if (!f)
+        return 2;
+    while (fgets(p, sizeof p, f)) {
+        p[strcspn(p, "\n")] = 0;
+        if (!*p)
+            continue;
+        if (n == cap)
+            logs = realloc(logs, (cap = cap ? cap * 2 : 1024) * sizeof *logs);
+        logs[n++] = strdup(p);
+    }
+    fclose(f);
+    snprintf(g_wd, sizeof g_wd, "/dev/shm/phv1_%d", (int) getpid());
+    hd_rmtree(g_wd);
+    mkdir(g_wd, 0755);
+    snprintf(p, sizeof p, "%s/hack", g_wd);
+    if (hd_init(&H, O.dat, p) != 0 || fork_load())
+        return 2;
+    void *h = dlopen(NULL, RTLD_NOW);
+    (void) h;
+    snprintf(p, sizeof p, "%s/libpufferhack.so", O.lib);
+    void *lh = dlopen(p, RTLD_NOW | RTLD_NOLOAD);
+    m_reset = lh ? (void (*)(void)) dlsym(lh, "ph_mut_reset") : NULL;
+    m_setkey = lh ? (void (*)(unsigned)) dlsym(lh, "ph_mut_setkey") : NULL;
+    int (*m_n)(void) = lh ? (int (*)(void)) dlsym(lh, "ph_mut_n") : NULL;
+    const unsigned char *(*m_reached)(void) = lh ? (const unsigned char *(*)(void)) dlsym(lh, "ph_mut_reached") : NULL;
+    const unsigned *(*m_first)(void) = lh ? (const unsigned *(*)(void)) dlsym(lh, "ph_mut_firstkey") : NULL;
+    struct rec r;
+    if (record) {
+        snprintf(p, sizeof p, "%s/keys.bin", dir);
+        mk_out = fopen(p, "w");
+        snprintf(p, sizeof p, "%s/index.tsv", dir);
+        FILE *ix = fopen(p, "w");
+        snprintf(p, sizeof p, "%s/reach.bin", dir);
+        FILE *rb = fopen(p, "w");
+        if (!mk_out || !ix || !rb)
+            return 2;
+        mk_mode = 1;
+        long pos = 0;
+        for (int gi = 0; gi < n; gi++) {
+            memset(&r, 0, sizeof r);
+            mk_c = 0, mk_pos = 0;
+            int e = fork_game(logs[gi], &r, -1, -2, NULL);
+            fprintf(ix, "%d\t%ld\t%ld\t%llu\t%d\t%s\n", gi, pos, mk_pos, (unsigned long long) r.ns, e, logs[gi]);
+            fflush(ix);
+            pos += mk_pos;
+            if (m_n && m_reached) {
+                int m = m_n();
+                const unsigned char *re = m_reached();
+                const unsigned *fk = m_first();
+                for (int k = 1; k <= m; k++)
+                    if (re[k]) {
+                        unsigned t[3] = { (unsigned) gi, (unsigned) k, fk[k] };
+                        fwrite(t, sizeof t, 1, rb);
+                    }
+            }
+        }
+        fclose(mk_out), fclose(ix), fclose(rb);
+        hd_rmtree(g_wd);
+        printf("RECORDED %d games %ld keys\n", n, pos);
+        return 0;
+    }
+    snprintf(p, sizeof p, "%s/index.tsv", dir);
+    f = fopen(p, "r");
+    long *off = calloc((size_t) n, sizeof *off), *len = calloc((size_t) n, sizeof *len);
+    double *sec = calloc((size_t) n, sizeof *sec);
+    if (!f)
+        return 2;
+    {
+        int gi, e;
+        long a, b;
+        unsigned long long ns;
+        while (fscanf(f, "%d\t%ld\t%ld\t%llu\t%d\t%4095[^\n]\n", &gi, &a, &b, &ns, &e, p) == 6)
+            if (gi >= 0 && gi < n)
+                off[gi] = a, len[gi] = b, sec[gi] = ns / 1e9;
+        fclose(f);
+    }
+    snprintf(p, sizeof p, "%s/keys.bin", dir);
+    int fd = open(p, O_RDONLY);
+    struct stat sb;
+    if (fd < 0 || fstat(fd, &sb) != 0)
+        return 2;
+    uint64_t *all = mmap(NULL, (size_t) sb.st_size, PROT_READ, MAP_SHARED, fd, 0);
+    if (all == MAP_FAILED)
+        return 2;
+    int *ord = malloc((size_t) n * sizeof *ord), no = 0;
+    if (order) {
+        f = fopen(order, "r");
+        int x;
+        while (f && no < n && fscanf(f, "%d", &x) == 1)
+            if (x >= 0 && x < n)
+                ord[no++] = x;
+        if (f)
+            fclose(f);
+    } else
+        for (no = 0; no < n; no++)
+            ord[no] = no;
+    mk_mode = 2;
+    for (int q = 0; q < no; q++) {
+        int gi = ord[q];
+        memset(&r, 0, sizeof r);
+        mk_gi = gi, mk_c = 0, mk_pos = 0, mk_base = all + off[gi], mk_end = len[gi];
+        alarm(O.timeout > 0 ? (unsigned) O.timeout : (unsigned) (10 + 30 * sec[gi]));
+        fork_game(logs[gi], &r, -1, -2, NULL);
+        alarm(0);
+        if (mk_pos != mk_end) {
+            printf("DIFF %d %ld\n", gi, mk_pos);
+            hd_rmtree(g_wd);
+            return 3;
+        }
+    }
+    hd_rmtree(g_wd);
+    printf("SAME %d\n", no);
+    return 0;
+}
+
 /* ---------------------------------------------------------------- main */
 static void usage(void)
 {
@@ -1767,7 +1923,8 @@ static void usage(void)
             "           [--seed N] [--fault LOG:KEY:COMP,...] [--poke LOG:KEY:NAME,... --poke-lib SO]\n"
             "       phv game fork|stock LOG [--perkey FILE] [--text-at K FILE] (same library options)\n"
             "       phv cmpkey FORK.pk STOCK.pk LOG [--fork-rc N] [--stock-rc N] [--ignore a,b]\n"
-            "       phv id (the digest ids of --lib and --stock-digest)\n");
+            "       phv id (the digest ids of --lib and --stock-digest)\n"
+            "       phv mutant LIST DIR --lib DIR --dat DIR [--bind-all] [--record] [--order FILE] [--timeout S] (mutation runs)\n");
     exit(2);
 }
 
@@ -1778,7 +1935,8 @@ int main(int argc, char **argv)
     const char *cmd = argv[1], *pos[4] = { 0 };
     int np = 0, frc = 0, src = 0;
     long text_at = -2;
-    const char *perkey = NULL, *textf = NULL;
+    const char *perkey = NULL, *textf = NULL, *order = NULL;
+    int record = 0;
     for (int i = 2; i < argc; i++) {
         const char *a = argv[i];
 #define ARG() (i + 1 < argc ? argv[++i] : (usage(), ""))
@@ -1802,6 +1960,8 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--poke")) O.poke = ARG();
         else if (!strcmp(a, "--poke-lib")) O.poke_lib = ARG();
         else if (!strcmp(a, "--perkey")) perkey = ARG();
+        else if (!strcmp(a, "--record")) record = 1;
+        else if (!strcmp(a, "--order")) order = ARG();
         else if (!strcmp(a, "--text-at")) { text_at = atol(ARG()); textf = ARG(); }
         else if (!strcmp(a, "--fork-rc")) frc = atoi(ARG());
         else if (!strcmp(a, "--stock-rc")) src = atoi(ARG());
@@ -1843,6 +2003,11 @@ int main(int argc, char **argv)
             printf("%s%s=%016llx", c ? " " : "chain ", cname(c), (unsigned long long) r.chain[c]);
         printf("\n");
         return e;
+    }
+    if (!strcmp(cmd, "mutant")) {
+        if (np != 2 || !O.lib || !O.dat)
+            usage();
+        return mutant_run(pos[0], pos[1], record, order);
     }
     if (!strcmp(cmd, "cmpkey")) {
         if (np != 3)
