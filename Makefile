@@ -1,5 +1,5 @@
-# libpufferhack.so and its game data without cmake, bison, flex or network: make [lib|data|install|clean|verify]
-# The parsers (util/*_yacc.c, util/*_lex.c, include/*_comp.h), bzip2 and fcontext are checked in.
+# libpufferhack.so and its game data without cmake, bison, flex or network: make [lib|data|install|clean|test|verify|bench]
+# The parsers (util/*_yacc.c, util/*_lex.c, include/*_comp.h), fcontext and libtmt are checked in.
 MAKEFLAGS += -r
 ifeq ($(origin CC),default)
 CC = gcc
@@ -45,7 +45,7 @@ DATDLB = $(DATHELP) dungeon tribute bogusmon data engrave epitaph oracles option
 TOOLS = $(addprefix $(U)/,makedefs dgn_comp lev_comp dlb mkcanon)
 HDRS = $(wildcard include/*.h)
 
-.PHONY: all lib data install clean test verify
+.PHONY: all lib data install clean test verify bench
 all: lib data
 lib: $(BUILD)/libpufferhack.so
 data: $(BUILD)/dat/nhdat
@@ -129,6 +129,11 @@ clean:
 # the stock differential's tools and the stock reference (cmake and the NLE 0.9.0 sdist): verify/README.md
 verify: all
 	$(MAKE) -C verify all stock
+
+# the throughput benchmark: bench/README.md
+bench: all bench/phbench
+bench/phbench: bench/phbench.c include/pufferhack.h verify/src/keylog.h
+	$(CC) -O2 -march=x86-64-v3 -Wall -Wno-unused-function -Wno-format-truncation -Iinclude -o $@ $< -ldl -lpthread
 
 -include $(OBJS:.o=.d)
 

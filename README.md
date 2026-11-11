@@ -9,6 +9,7 @@ API is `include/pufferhack.h`, with a complete example in `tests/smoke.c`. Puffe
 it for you.
 
 Exactness is checked, not assumed: `verify/` replays recorded games on PufferHack and on a byte-identical rebuild of stock
-NLE and compares them after every key. Every known difference from stock is listed in `DEVIATIONS.md`.
+NLE and compares them after every key, and `verify/mutate.sh` measures how much of the changed code that would catch. Every
+known difference from stock is listed in `DEVIATIONS.md`. `bench/` times the engine on recorded games (`make bench`).
 
 Licensed under the NetHack General Public License. Credits are in `NOTICE` and `docs/PROVENANCE.md`.
