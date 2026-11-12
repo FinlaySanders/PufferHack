@@ -61,6 +61,8 @@ struct phd_statics {
     boolean *artiexist;
     const struct isaac64_ctx *rng[2];
     void *nle; /* the fork's game, for its probes (the stock side computes them from its own state) */
+    const void *nobs; /* the fork's observation, for its inventory state buffers */
+    int inv_bind, in_normal; /* inv_state (1) and inv_true_glyphs (2) bound; a normal-game fill at this key */
 };
 
 static const char *const phd_names[PHD_NCOMP] = {
@@ -322,6 +324,8 @@ struct phd_probe {
     unsigned char slot_class[55], slot_flags[55], throw_kind[55], fire_kind['z' - 'A' + 1];
     int inv[8], state[4], haz[NUMMONS];
     uint64_t names, killer; /* hashes of every species name and of the killer's name */
+    signed char ist[55][8]; /* inv_state and inv_true_glyphs as the fill exports them (no stock buffer: stock's reference) */
+    short itg[55];
     int spell[MAXSPELL][3]; /* id, level, retention (the fail rate has no stock entry point: percent_success is static) */
     uint64_t peace[(COLNO * ROWNO + 63) / 64]; /* bit x * ROWNO + y: a peaceful or tame monster at (x, y) */
 };
@@ -392,6 +396,13 @@ static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
     }
 #undef PHD_P
     nh_cur = keep;
+    if (st->in_normal && st->nobs) {
+        const nle_obs *o = (const nle_obs *) st->nobs;
+        if (o->inv_state)
+            memcpy(p->ist, o->inv_state, sizeof p->ist);
+        if (o->inv_true_glyphs)
+            memcpy(p->itg, o->inv_true_glyphs, sizeof p->itg);
+    }
 }
 #else
 /* wield.c's local macros: a wielded object that welds itself to the hand */
@@ -577,6 +588,39 @@ static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
         strncpy(kn, killer.name, sizeof kn - 1);
         kn[sizeof kn - 1] = 0;
         p->killer = phd_str(0xcbf29ce484222325ULL, kn);
+    }
+    /* each slot's identification-gated state, as doname shows it: BUC once known (not for gold), enchantment or charges
+       once known on the classes that show them (-128 hidden; an unidentified ring 0), quantity, erosion on the erodible
+       classes, worn, wielded, alternate, quivered, poisoned, greased and known fooproof flags, type known; and the true
+       glyph once the name shows (dknown and the type discovered); empty slots 0 and NO_GLYPH */
+    if (st->in_normal) {
+        int i = 0;
+        for (struct obj *o = invent; o && i < 55; o = o->nobj, i++) {
+            int oc = o->oclass, nk = o->dknown && objects[o->otyp].oc_name_known;
+            int weptool = oc == TOOL_CLASS && objects[o->otyp].oc_skill != P_NONE;
+            int erodible = oc == WEAPON_CLASS || oc == ARMOR_CLASS || weptool || oc == BALL_CLASS || oc == CHAIN_CLASS;
+            int spe_shown = oc == WEAPON_CLASS || oc == ARMOR_CLASS || oc == RING_CLASS || oc == WAND_CLASS || weptool
+                            || objects[o->otyp].oc_charged;
+            long wm = o->owornmask;
+            signed char *t = p->ist[i];
+            t[0] = (signed char) (o->bknown && oc != COIN_CLASS ? (o->cursed ? 1 : o->blessed ? 3 : 2) : 0);
+            t[1] = (signed char) (oc == RING_CLASS && !nk ? 0 : o->known && spe_shown ? o->spe : -128);
+            t[2] = (signed char) (o->quan > 127 ? 127 : o->quan);
+            t[3] = (signed char) (erodible ? o->oeroded : 0);
+            t[4] = (signed char) (erodible ? o->oeroded2 : 0);
+            t[5] = (signed char) (((wm & (W_ARMOR | W_ACCESSORY | W_SADDLE)) ? 1 : 0) | ((wm & W_WEP) ? 2 : 0)
+                                  | ((wm & W_SWAPWEP) ? 4 : 0) | ((wm & W_QUIVER) ? 8 : 0)
+                                  | (o->opoisoned && !Is_container(o) ? 16 : 0) | (o->greased ? 32 : 0)
+                                  | (erodible && o->rknown && o->oerodeproof ? 64 : 0));
+            t[6] = (signed char) nk;
+            p->itg[i] = (short) (nk ? GLYPH_OBJ_OFF + o->otyp : NO_GLYPH);
+        }
+        for (; i < 55; i++)
+            p->itg[i] = NO_GLYPH;
+        if (!(st->inv_bind & 1))
+            memset(p->ist, 0, sizeof p->ist);
+        if (!(st->inv_bind & 2))
+            memset(p->itg, 0, sizeof p->itg);
     }
 }
 #endif
@@ -777,7 +821,8 @@ ph_digest(nle_ctx_t *nle, const nle_obs *obs, unsigned mode, void *ws, unsigned 
 
     nh_cur = (struct nh_ctx *) nle->nh;
     phd_fork_statics(&st);
-    st.nle = nle;
+    st.nle = nle, st.nobs = obs, st.in_normal = obs->in_normal_game;
+    st.inv_bind = (obs->inv_state ? 1 : 0) | (obs->inv_true_glyphs ? 2 : 0);
     phd_fork_obs(obs, b, in9);
     phd_compute(&st, b, obs->message, obs->done, mode, (struct phd_ws *) ws, o);
     nh_cur = saved;
@@ -797,7 +842,8 @@ ph_digest_text(nle_ctx_t *nle, const nle_obs *obs, FILE *f)
 
     nh_cur = (struct nh_ctx *) nle->nh;
     phd_fork_statics(&st);
-    st.nle = nle;
+    st.nle = nle, st.nobs = obs, st.in_normal = obs->in_normal_game;
+    st.inv_bind = (obs->inv_state ? 1 : 0) | (obs->inv_true_glyphs ? 2 : 0);
     phd_fork_obs(obs, b, in9);
     phd_text(&st, b, f);
     nh_cur = saved;
@@ -1533,6 +1579,15 @@ li_done:
             if (p.haz[i]) {
                 RECI("ph", i);
                 F8("h", p.haz[i]);
+                END();
+            }
+        for (i = 0; i < 55; i++)
+            if (p.itg[i] || p.ist[i][0] || p.ist[i][1] || p.ist[i][2] || p.ist[i][3] || p.ist[i][4] || p.ist[i][5]
+                || p.ist[i][6] || p.ist[i][7]) {
+                RECI("pv", i);
+                F8("buc", p.ist[i][0]); F8("spe", p.ist[i][1]); F8("qty", p.ist[i][2]); F8("er1", p.ist[i][3]);
+                F8("er2", p.ist[i][4]); F8("fl", p.ist[i][5]); F8("nk", p.ist[i][6]); F8("r7", p.ist[i][7]);
+                F32("tg", p.itg[i]);
                 END();
             }
         for (i = 0; i < (int) (sizeof p.peace / sizeof *p.peace); i++)

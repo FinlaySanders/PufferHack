@@ -213,11 +213,14 @@ For every key of every game in the corpus, the two engines agree on all 46 diges
     `nle_spellprot`, `nle_weight`, `nle_identity`, `nle_wield_class`, `nle_lnc_bits`, `nle_discoveries`,
     `nle_landmarks`, `nle_killed_medusa`, `nle_cast_blocked`, the spells' ids, levels and retention from `nle_spells`,
     `nle_inv_probe`, `nle_probe_state`, `nle_throw_kind` for every slot, `nle_throw_fire_kind` for every letter,
-    `nle_mon_haz` and `nle_mon_name` for every species, `nle_killer_name`, and `nle_peaceful_at` on every cell.
+    `nle_mon_haz` and `nle_mon_name` for every species, `nle_killer_name`, and `nle_peaceful_at` on every cell. It also
+    holds the `inv_state` and `inv_true_glyphs` observation buffers when the log binds them, after a normal-game fill.
   - Each probe is called with no game context current, as when an env calls it with another game's context active. A probe
     that does not switch to its own game crashes, and one that does not switch back is flagged in the section.
   - On the stock side the same quantities are computed plainly from stock's state with stock's own functions (the shop bill
     through `get_cost_of_shop_item`, the capacity through `weight_cap`, and so on), leaving stock's game as it found it.
+    The two inventory buffers, which stock has no counterpart for, are computed from stock's inventory by doname's rules:
+    BUC, enchantment, erosion and fooproofing only once known, and the true glyph only once the name shows.
 
   The engine's fast paths and caches behind each probe are thereby compared with stock at every key. The spells' failure
   rates are not compared, because stock's `percent_success` is static;

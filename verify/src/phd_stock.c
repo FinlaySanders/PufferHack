@@ -92,6 +92,7 @@ struct phs_in {
     const void *obs[PHD_NOBS];
     const unsigned char *msg;
     int done, in_normal_game, true_glyphs, underfoot, no_emu;
+    int inv_bind; /* the fork's inv_state (1) and inv_true_glyphs (2) bound: the probe section's inventory reference */
 };
 
 unsigned long long phs_id(void)
@@ -126,7 +127,8 @@ static void phs_prepare(const struct phs_in *in, struct phd_statics *st, const v
     st->artiexist = (boolean *) in->st[6];
     st->rng[0] = (const struct isaac64_ctx *) in->rng[0];
     st->rng[1] = (const struct isaac64_ctx *) in->rng[1];
-    st->nle = NULL;
+    st->nle = NULL, st->nobs = NULL;
+    st->inv_bind = in->inv_bind, st->in_normal = in->in_normal_game;
     for (int i = 0; i < PHD_NOBS; i++)
         b[i] = in->obs[i];
     if (in->obs[7]) {

@@ -592,6 +592,7 @@ struct phs_in {
     const void *obs[PHD_NOBS];
     const unsigned char *msg;
     int done, in_normal_game, true_glyphs, underfoot, no_emu;
+    int inv_bind;
 };
 static void *g_dl;
 static void *(*s_start)(sobs_t *, FILE *, sseed_t *, sset_t *);
@@ -831,6 +832,7 @@ static int stock_game(const char *log, struct rec *r, int pkfd, long text_at, FI
     in.true_glyphs = strcmp(K.trueg, "-") != 0;
     in.underfoot = K.underfoot;
     in.no_emu = O.no_emu;
+    in.inv_bind = (K.bind[17] == '1' ? 1 : 0) | (K.bind[18] == '1' ? 2 : 0); /* as the fork side binds them */
     uint64_t v[PHD_NCOMP], t0 = now_ns();
     struct pk pk;
     void *c = s_start(&o, NULL, &sd, &s);
