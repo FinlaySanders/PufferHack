@@ -55,5 +55,5 @@ for fn in files:
     for s, n in bysub.most_common():
         print(f'  {100 * n / tot:5.1f}%  {s}')
     print('  top functions:')
-    for (f, rel), n in byfn.most_common(15):
+    for (f, rel), n in byfn.most_common(int(os.environ.get("TOP", 15))):
         print(f'  {100 * n / tot:5.1f}%  {f} ({rel})')

@@ -69,7 +69,7 @@ the library's hash, so a number can always be traced to what produced it.
 samples one pinned worker on both workloads (`phbench --sample`: the program counter every 200 us of CPU time, from
 `SIGPROF`), and `attribute.py` charges each sample to the innermost function `addr2line` names. Code inlined from another
 function counts against that function. Each function counts against its file's subsystem (`bench/subsystems.tsv`).
-`TRAINER=--trainer` attributes the trainer-shaped workload.
+`TRAINER=--trainer` attributes the trainer-shaped workload, and `TOP=N` lists N functions instead of 15.
 
 The subsystem numbers explain a result. They are not the judge. A change that shrinks one subsystem's share can still
 slow the engine through its cache footprint, so only `ab.sh` or the grid decides.

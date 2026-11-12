@@ -91,7 +91,9 @@ Things to note:
 - **The turn's sweeps cost about 10 cycles per monster each.** Distress and the allotment each visit every monster every
   turn, and together they are 11.9% of mature play.
 - **The hero's command includes the coroutine's resume.** The phase is on the stack while the game waits, so the first
-  touches of the game's state after a key land there (see the cache table below).
+  touches of the game's state after a key land there (see the cache table below). The stack itself is small: it averages
+  1.1 KB when the game waits for a key, and is under 1 KB 87% of the time. The resume's cache tax is in game state, not in
+  the stack.
 - **A game's start and end cost about 186,000 cycles (58 us),** about 2% of a 1,000-key young game:
   - level creation, 59K;
   - the character, 16K;
@@ -169,7 +171,11 @@ stacks delivered 0.55-0.75x of the sum of their separate gains.
      misses. `view_from`, the could-see scan, runs 0.39 times per young key at 1,616 cycles (6.8% of young play) and 0.11
      times per mature key at 4,196 cycles (2.0%). Its outputs are the could-see bytes and the row bounds. A faster scan,
      for example one built on per-row bitmaps, therefore has an exact reference to check against. This is the largest
-     draw-free target.
+     draw-free target. Sampling puts the recursion (`right_side`, `left_side`) and its line checks (`q1_body` to
+     `q4_body`) at about 5% of young time.
+   - A larger position cache does not help. In young play 58% of recalcs are at positions not yet seen at the current
+     vision epoch. A 64-entry cache would catch another 12% of calls, about 1% of young time, and would add about 16 KB
+     to each game's footprint.
 3. **Turn upkeep sweeps: mature 12%.** Distress and the allotment cost about 10 cycles per monster each. One fused pass,
    with the allotment's draws applied in a second loop over an array, keeps stock's draw order: all distress draws come
    before all allotment draws. It must fall back to stock when the monster list changes during the sweep (a gremlin
