@@ -496,9 +496,14 @@ def run(a):
     ap.add_argument('--extra', default='', help='a list of key logs: mode "extra" (add it to --modes)')
     ap.add_argument('--cap', type=int, default=0, help='games per mode before a mutant counts as survived-cap (0: every game)')
     o = ap.parse_args(a)
+    o.tree, o.out, o.verify, o.dat = map(os.path.abspath, (o.tree, o.out, o.verify, o.dat))
+    o.extra = o.extra and os.path.abspath(o.extra)
+    if o.only.startswith('@'):
+        o.only = '@' + os.path.abspath(o.only[1:])
     phv, lib = os.path.join(o.verify, 'build', 'phv'), os.path.join(o.tree, 'build')
     modes = o.modes.split(',')
-    os.makedirs(o.out, exist_ok=True)
+    os.makedirs(os.path.join(o.out, 'cwd'), exist_ok=True)
+    os.chdir(os.path.join(o.out, 'cwd'))  # a mutant can write its record file anywhere relative
     shutil.copy2(os.path.join(o.tree, 'mutants.tsv'), os.path.join(o.out, 'mutants.tsv'))
     log = open(os.path.join(o.out, 'run.log'), 'a')
     def say(m):
