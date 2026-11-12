@@ -12,8 +12,9 @@
 - `ckpt_save.c`: saving a checkpoint leaves the saving game unchanged.
 - `ckpt_history.c`: a loaded game shows the saving game's `^P` message history.
 - `ckpt_diff.c`: through the public API, `ph_ckpt_diff` finds no difference between two saves of one moment, nor between a
-  checkpoint and a fresh game that loaded it and saved again, and finds one a key later; the loaded game then plays 200 keys
-  as the original does.
+  checkpoint and a fresh game that loaded it and saved again, and finds one a key later. The count it returns equals the
+  differences it reports, both ways round, and a checkpoint cut short is refused. The loaded game then plays 200 keys as
+  the original does.
 - `ckptopts.c`: a checkpoint loads only into a game started with the same options.
 - `config.c`: each `ph_config` field through the public API. It covers:
   - the seeds, and `ph_get_seed` with reseed;

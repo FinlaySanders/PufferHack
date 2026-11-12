@@ -1,10 +1,30 @@
 /* ph_ckpt_diff and the checkpoint round trip, through the public API: two saves of one moment differ in no field; a checkpoint
    loaded into a fresh game of other seeds saves back without a difference; a key later the checkpoint differs; and the
-   original and the loaded game, given the same keys, save equal checkpoints at every step */
+   original and the loaded game, given the same keys, save equal checkpoints at every step; the count it returns is the number
+   of differences it reports, the same both ways round, and a checkpoint cut short is refused */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "pufferhack.h"
+
+/* ph_ckpt_diff(a, b) with its stderr report captured: the count it returns, and LINES the report lines */
+static int diff_report(const void *a, size_t al, const void *b, size_t bl, int *lines)
+{
+    FILE *t = tmpfile();
+    int keep = dup(2), n, c, prev = '\n';
+    fflush(stderr);
+    dup2(fileno(t), 2);
+    n = ph_ckpt_diff(a, al, b, bl);
+    fflush(stderr);
+    dup2(keep, 2), close(keep);
+    rewind(t);
+    *lines = 0;
+    while ((c = fgetc(t)) != EOF)
+        *lines += prev == '\n' && c == 'N', prev = c;
+    fclose(t);
+    return n;
+}
 
 static const char moves[] = "hjklyubnsss.";
 
@@ -82,8 +102,13 @@ int main(int argc, char **argv)
         a = ph_step(a, &o[0]), b = ph_step(b, &o[1]);
         if (i == 0) {
             void *c4 = save(a, &n4);
-            if (ph_ckpt_diff(c1, n1, c4, n4) == 0)
+            int l1, l2, d1 = diff_report(c1, n1, c4, n4, &l1), d2 = diff_report(c4, n4, c1, n1, &l2);
+            if (d1 <= 0)
                 return fprintf(stderr, "FAIL: a key later the checkpoint shows no difference\n"), 1;
+            if (d1 != d2 || d1 != l1 || d2 != l2)
+                return fprintf(stderr, "FAIL: the diff a key later: %d fields (%d lines), reversed %d (%d lines)\n", d1, l1, d2, l2), 1;
+            if (ph_ckpt_diff(c1, 16, c4, n4) != -1 || ph_ckpt_diff(c1, n1, c4, 16) != -1)
+                return fprintf(stderr, "FAIL: a checkpoint cut short is not refused\n"), 1;
             ph_ckpt_free(c4);
         }
         size_t na, nb;
