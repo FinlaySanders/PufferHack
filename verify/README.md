@@ -207,12 +207,19 @@ For every key of every game in the corpus, the two engines agree on all 46 diges
 - position and turn;
 - done;
 - the 24 state sections, pointer-free and packed at full field width;
-- the probe section, `probe`: on the engine side what the probe API answers (`nle_shop_price`, `nle_inside_shop`,
-  `nle_terrain_underfoot`, `nle_food_underfoot`, `nle_container_at`, `nle_intrinsics`, `nle_special_level`,
-  `nle_vanquished`, `nle_spellprot`, `nle_weight`, `nle_identity`, and `nle_peaceful_at` on every cell); on the stock side
-  the same quantities computed plainly from stock's state with stock's own functions (the shop bill through
-  `get_cost_of_shop_item`, the capacity through `weight_cap`, and so on), leaving stock's game as it found it. The engine's
-  fast paths and caches behind each probe are thereby compared with stock at every key;
+- the probe section, `probe`.
+  - On the engine side it holds what the probe API answers: `nle_shop_price`, `nle_inside_shop`, `nle_terrain_underfoot`,
+    `nle_food_underfoot`, `nle_container_at`, `nle_intrinsics`, `nle_special_level`, `nle_vanquished`,
+    `nle_spellprot`, `nle_weight`, `nle_identity`, `nle_wield_class`, `nle_lnc_bits`, `nle_discoveries`,
+    `nle_landmarks`, `nle_killed_medusa`, `nle_cast_blocked`, the spells' ids, levels and retention from `nle_spells`, and
+    `nle_peaceful_at` on every cell.
+  - Each probe is called with no game context current, as when an env calls it with another game's context active. A probe
+    that does not switch to its own game crashes, and one that does not switch back is flagged in the section.
+  - On the stock side the same quantities are computed plainly from stock's state with stock's own functions (the shop bill
+    through `get_cost_of_shop_item`, the capacity through `weight_cap`, and so on), leaving stock's game as it found it.
+
+  The engine's fast paths and caches behind each probe are thereby compared with stock at every key. The spells' failure
+  rates are not compared, because stock's `percent_success` is static;
 - every observation buffer bound in that mode.
 
 The exceptions are pinned: games the reference aborts on, and games `known.tsv` lists. A listed game passes only when its

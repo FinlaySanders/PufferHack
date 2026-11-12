@@ -317,6 +317,9 @@ static void phd_tbegi(struct phd_t *t, const char *tag, long i)
 struct phd_probe {
     long shop;
     int inshop, terr, food, cont, intr, spec, vanq, sprot, wt, cap, role, race, gend, algn;
+    int wield, lnc, disco, land, medusa, castb, nspell;
+    int stray; /* a probe left the context pointer changed (fork side; never on stock's) */
+    int spell[MAXSPELL][3]; /* id, level, retention (the fail rate has no stock entry point: percent_success is static) */
     uint64_t peace[(COLNO * ROWNO + 63) / 64]; /* bit x * ROWNO + y: a peaceful or tame monster at (x, y) */
 };
 #ifndef PHD_STOCK
@@ -325,21 +328,49 @@ int nle_inside_shop(nle_ctx_t *), nle_terrain_underfoot(nle_ctx_t *), nle_food_u
     nle_container_at(nle_ctx_t *), nle_intrinsics(nle_ctx_t *), nle_special_level(nle_ctx_t *), nle_vanquished(nle_ctx_t *),
     nle_spellprot(nle_ctx_t *), nle_peaceful_at(nle_ctx_t *, int, int);
 void nle_weight(nle_ctx_t *, int *, int *), nle_identity(nle_ctx_t *, int *, int *, int *, int *);
+int nle_wield_class(nle_ctx_t *), nle_lnc_bits(nle_ctx_t *), nle_discoveries(nle_ctx_t *), nle_landmarks(nle_ctx_t *),
+    nle_killed_medusa(nle_ctx_t *), nle_cast_blocked(nle_ctx_t *),
+    nle_spells(nle_ctx_t *, short *, signed char *, signed char *, int *, int);
 
 static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
 {
     nle_ctx_t *g = (nle_ctx_t *) st->nle;
+    struct nh_ctx *keep = nh_cur;
     memset(p, 0, sizeof *p);
-    p->shop = nle_shop_price(g), p->inshop = nle_inside_shop(g), p->terr = nle_terrain_underfoot(g);
-    p->food = nle_food_underfoot(g), p->cont = nle_container_at(g), p->intr = nle_intrinsics(g);
-    p->spec = nle_special_level(g), p->vanq = nle_vanquished(g), p->sprot = nle_spellprot(g);
-    nle_weight(g, &p->wt, &p->cap), nle_identity(g, &p->role, &p->race, &p->gend, &p->algn);
+    /* each probe runs with no game context current, as when an env calls it with another game's context active: it must
+       switch to its own game's and back */
+    nh_cur = NULL;
+#define PHD_P(e) ((e), p->stray |= nh_cur != NULL, nh_cur = NULL)
+    PHD_P(p->shop = nle_shop_price(g)), PHD_P(p->inshop = nle_inside_shop(g)), PHD_P(p->terr = nle_terrain_underfoot(g));
+    PHD_P(p->food = nle_food_underfoot(g)), PHD_P(p->cont = nle_container_at(g)), PHD_P(p->intr = nle_intrinsics(g));
+    PHD_P(p->spec = nle_special_level(g)), PHD_P(p->vanq = nle_vanquished(g)), PHD_P(p->sprot = nle_spellprot(g));
+    PHD_P(nle_weight(g, &p->wt, &p->cap)), PHD_P(nle_identity(g, &p->role, &p->race, &p->gend, &p->algn));
     for (int x = 1; x < COLNO; x++)
-        for (int y = 0; y < ROWNO; y++)
-            if (nle_peaceful_at(g, x, y))
+        for (int y = 0; y < ROWNO; y++) {
+            int r;
+            PHD_P(r = nle_peaceful_at(g, x, y));
+            if (r)
                 p->peace[(x * ROWNO + y) >> 6] |= 1ULL << ((x * ROWNO + y) & 63);
+        }
+    PHD_P(p->wield = nle_wield_class(g)), PHD_P(p->lnc = nle_lnc_bits(g)), PHD_P(p->disco = nle_discoveries(g));
+    PHD_P(p->land = nle_landmarks(g)), PHD_P(p->medusa = nle_killed_medusa(g)), PHD_P(p->castb = nle_cast_blocked(g));
+    {
+        short ids[MAXSPELL];
+        signed char levs[MAXSPELL], fails[MAXSPELL];
+        int knows[MAXSPELL];
+        PHD_P(p->nspell = nle_spells(g, ids, levs, fails, knows, MAXSPELL));
+        for (int i = 0; i < p->nspell; i++)
+            p->spell[i][0] = ids[i], p->spell[i][1] = levs[i], p->spell[i][2] = knows[i];
+    }
+#undef PHD_P
+    nh_cur = keep;
 }
 #else
+/* wield.c's local macros: a wielded object that welds itself to the hand */
+#define PHD_ERODEABLE_WEP(o) \
+    ((o)->oclass == WEAPON_CLASS || is_weptool(o) || (o)->otyp == HEAVY_IRON_BALL || (o)->otyp == IRON_CHAIN)
+#define PHD_WILL_WELD(o) ((o)->cursed && (PHD_ERODEABLE_WEP(o) || (o)->otyp == TIN_OPENER))
+
 /* the asking price of the unpaid goods underfoot (-1 off shop goods or without a peaceful shopkeeper): the bill a peaceful
    shopkeeper quotes, without a stale anger surcharge */
 static long phd_ref_shop(void)
@@ -423,6 +454,38 @@ static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
             if (m && (m->mpeaceful || m->mtame))
                 p->peace[(x * ROWNO + y) >> 6] |= 1ULL << ((x * ROWNO + y) & 63);
         }
+    /* the wielded object's class: none, launcher, melee weapon or weapon-tool, ammo or missile, anything else */
+    p->wield = !uwep ? 0 : is_launcher(uwep) ? 1
+               : (uwep->oclass == WEAPON_CLASS ? !is_ammo(uwep) && !is_missile(uwep) : is_weptool(uwep)) ? 2
+               : uwep->oclass == WEAPON_CLASS ? 3 : 4;
+    /* 1: a carried launcher with carried ammo for it; 2: a wielded launcher; 4: carried ammo for the wielded launcher */
+    for (struct obj *l = invent; l && !(p->lnc & 1); l = l->nobj)
+        for (struct obj *a = is_launcher(l) ? invent : 0; a; a = a->nobj)
+            if (ammo_and_launcher(a, l)) {
+                p->lnc |= 1;
+                break;
+            }
+    if (uwep && is_launcher(uwep)) {
+        p->lnc |= 2;
+        for (struct obj *a = invent; a; a = a->nobj)
+            if (ammo_and_launcher(a, uwep)) {
+                p->lnc |= 4;
+                break;
+            }
+    }
+    for (int i = 1; i < NUM_OBJECTS; i++)
+        p->disco += objects[i].oc_name_known ? 1 : 0;
+    p->land = (Is_oracle_level(&u.uz) ? 1 : 0) | (Is_medusa_level(&u.uz) ? 2 : 0) | (Is_stronghold(&u.uz) ? 4 : 0);
+    p->medusa = (int) u.uachieve.killed_medusa;
+    /* a cast refused before the spell menu: stunned, unable to chant, no free hand (welded() without its bknown write), or
+       strength under 4 */
+    {
+        boolean hands = !uwep || !PHD_WILL_WELD(uwep) || (!bimanual(uwep) && (!uarms || !uarms->cursed));
+        p->castb = (Stunned || !can_chant(&youmonst) || !hands || ACURR(A_STR) < 4) ? 1 : 0;
+    }
+    for (int i = 0; i < MAXSPELL && spl_book[i].sp_id != NO_SPELL; i++, p->nspell++)
+        p->spell[i][0] = spl_book[i].sp_id, p->spell[i][1] = spl_book[i].sp_lev,
+        p->spell[i][2] = spl_book[i].sp_know > 0 ? spl_book[i].sp_know : 0;
 }
 #endif
 
@@ -1346,6 +1409,15 @@ li_done:
         REC("p1");
         F32("wt", p.wt); F32("cap", p.cap); F32("role", p.role); F32("race", p.race); F32("gend", p.gend); F32("algn", p.algn);
         END();
+        REC("p2");
+        F32("wield", p.wield); F32("lnc", p.lnc); F32("disco", p.disco); F32("land", p.land); F32("medusa", p.medusa);
+        F32("castb", p.castb); F32("nspell", p.nspell); F8("stray", p.stray);
+        END();
+        for (i = 0; i < p.nspell; i++) {
+            RECI("ps", i);
+            F32("id", p.spell[i][0]); F32("lev", p.spell[i][1]); F32("know", p.spell[i][2]);
+            END();
+        }
         for (i = 0; i < (int) (sizeof p.peace / sizeof *p.peace); i++)
             if (p.peace[i]) {
                 RECI("pc", i);
