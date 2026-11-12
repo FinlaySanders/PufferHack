@@ -1,0 +1,68 @@
+# file	subsystem (bench/attribute.py: where the engine's time goes; files not listed are "game rules")
+src/monmove.c	monsters
+src/mon.c	monsters
+src/dogmove.c	monsters
+src/dog.c	monsters
+src/muse.c	monsters
+src/mthrowu.c	monsters
+src/mhitu.c	monsters
+src/mhitm.c	monsters
+src/priest.c	monsters
+src/wizard.c	monsters
+src/worm.c	monsters
+src/steed.c	monsters
+src/minion.c	monsters
+src/makemon.c	monsters
+src/monmove_fast.h	monsters
+include/movement_masks.h	monsters
+include/movement_facts.h	monsters
+src/vision.c	vision and display
+src/display.c	vision and display
+src/detect.c	vision and display
+src/light.c	vision and display
+src/mapglyph.c	vision and display
+src/drawing.c	vision and display
+win/rl/winrl.cc	observations
+win/tty/wintty.c	observations
+win/tty/topl.c	observations
+win/tty/getline.c	observations
+win/tty/termcap.c	observations
+src/botl.c	observations
+src/pline.c	observations
+src/third_party/libtmt/tmt.c	observations
+src/mklev.c	level generation
+src/sp_lev.c	level generation
+src/mkmaze.c	level generation
+src/mkroom.c	level generation
+src/mkmap.c	level generation
+src/extralev.c	level generation
+src/rect.c	level generation
+src/dungeon.c	level generation
+src/invent.c	objects
+src/mkobj.c	objects
+src/objnam.c	objects
+src/pickup.c	objects
+src/o_init.c	objects
+src/do_wear.c	objects
+src/worn.c	objects
+src/wield.c	objects
+src/shk.c	objects
+src/nh_ctx_gen.c	infrastructure
+src/nh_ctx_fixup.c	infrastructure
+src/nh_pool.c	infrastructure
+src/alloc.c	infrastructure
+src/dlb.c	infrastructure
+src/files.c	infrastructure
+src/options.c	infrastructure
+src/decl.c	infrastructure
+src/hacklib.c	infrastructure
+src/nle.c	API and engine loop
+src/pufferhack.c	API and engine loop
+src/allmain.c	API and engine loop
+src/nle_ckpt.c	checkpoints, save, restore
+src/save.c	checkpoints, save, restore
+src/restore.c	checkpoints, save, restore
+src/bones.c	checkpoints, save, restore
+src/rnd.c	RNG
+src/nlernd.c	RNG
+src/isaac64.c	RNG

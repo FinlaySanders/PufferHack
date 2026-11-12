@@ -31,6 +31,33 @@ The output line gives:
 - the slowest and fastest worker;
 - what ran.
 
+`--trainer` fills as PufferLib's env does. Between keys it does partial fills (program state, misc and message). It does
+one full fill (`ph_refresh`) at the start and whenever the game is back at its command prompt, which is where an agent's
+step ends. Without it, every key gets a full fill, which overstates observation cost compared with training.
+
+## The standard grid and its history
+
+`bench/history.sh LIBDIR LABEL [CPUS]` times one build on the standard grid:
+- young and mature;
+- 1, 37 and 128 games per core;
+- per-key fills and trainer fills;
+- 3 repetitions, with the cells interleaved.
+
+It appends to `bench/history.tsv`. `bench/report.py [LABEL]` prints each cell's median keys/s with its range, and the
+ratio to the previous label. A ratio outside both labels' ranges is starred. The history records the source commit and
+the library's hash, so a number can always be traced to what produced it.
+
+## Where the time goes
+
+`bench/attribute.sh [GAMES_PER_CORE]` builds the engine with `-g` into `build-prof/`; `-g` changes no instruction. It then
+samples one pinned worker on both workloads (`phbench --sample`: the program counter every 200 us of CPU time, from
+`SIGPROF`), and `attribute.py` charges each sample to the innermost function `addr2line` names. Code inlined from another
+function counts against that function. Each function counts against its file's subsystem (`bench/subsystems.tsv`).
+`TRAINER=--trainer` attributes the trainer-shaped workload.
+
+The subsystem numbers explain a result. They are not the judge. A change that shrinks one subsystem's share can still
+slow the engine through its cache footprint, so only `ab.sh` or the grid decides.
+
 ## Comparing two builds
 
 ```
@@ -43,7 +70,8 @@ ranges as no change. Run nothing else on the machine while it times.
 
 ## Profiling
 
-`phbench` is one process with plain threads, so any profiler can attach. For example:
+`bench/attribute.sh` (above) needs no profiler. Where `perf` works (it is blocked in some containers), it can attach too,
+since `phbench` is one process with plain threads:
 
 ```
 perf record -g -- bench/phbench bench/mature.tsv --lib build --cpus 2 --games-per-core 37

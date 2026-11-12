@@ -1,14 +1,15 @@
 /* phfuzz: coverage-guided game generation over the lines PufferHack changed from stock (verify/fuzz.sh drives it).
  *
  *   phfuzz OUTDIR --lib DIR --dat DIR --cover FILE --rc FILE [--seed N] [--games N] [--maxkeys N] [--wizard PERCENT] [--all]
- *          [--seeds LIST]
+ *          [--seeds LIST] [--seeds-at LIST]
  *
  * Plays games on a mutant-schemata library (tools/mutate.py), whose reach record says which changed-code sites a game ran.
  * COVER is a byte per site shared by every phfuzz process (MAP_SHARED): the sites some game already ran. A game that runs a
  * site no game ran before is written to OUTDIR as a key log and joins this process's pool. Half the games continue a pool
  * game: its keys up to a random point are replayed with its own settings, then the policy takes over, so the search starts
  * from states that already reach rare code. --seeds LIST puts recorded games (key logs, one path per line) in the pool from
- * the start: deep trained-policy and special-level games reach code a fresh random game never does. The policy is stock-diff's fuzz: prompt-aware random keys, in wizard mode also wishes, level
+ * the start: deep trained-policy and special-level games reach code a fresh random game never does. --seeds-at LIST gives
+ * "log<TAB>key" start points (tools/directed.py): such a game is continued from within 30 keys before that key. The policy is stock-diff's fuzz: prompt-aware random keys, in wizard mode also wishes, level
  * teleports, polymorphs, monster creation and maps. Every key log replays on stock (verify/certify.sh --corpus). --all keeps
  * every game (for replaying surviving mutants on them: tools/mutate.py run --extra). */
 #define _GNU_SOURCE
@@ -245,7 +246,7 @@ static void write_log(const char *path, const char *parent, unsigned long seed, 
 
 int main(int argc, char **argv)
 {
-    const char *out = NULL, *lib = NULL, *dat = NULL, *cover = NULL, *rcf = NULL, *seeds = NULL;
+    const char *out = NULL, *lib = NULL, *dat = NULL, *cover = NULL, *rcf = NULL, *seeds = NULL, *seeds_at = NULL;
     unsigned long seed = 1;
     int games = 1000, maxkeys = 3000, wizpct = 50, all = 0;
     for (int i = 1; i < argc; i++) {
@@ -259,6 +260,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--maxkeys")) maxkeys = atoi(ARG());
         else if (!strcmp(argv[i], "--wizard")) wizpct = atoi(ARG());
         else if (!strcmp(argv[i], "--seeds")) seeds = ARG();
+        else if (!strcmp(argv[i], "--seeds-at")) seeds_at = ARG();
         else if (!strcmp(argv[i], "--all")) all = 1;
         else if (argv[i][0] != '-' && !out) out = argv[i];
         else out = NULL, i = argc;
@@ -316,6 +318,7 @@ int main(int argc, char **argv)
         return 2;
     int cap = 1 << 16, npool = 0, nseeds = 0, found = 0;
     char **pool = calloc((size_t) cap, sizeof *pool);
+    int *at = malloc((size_t) cap * sizeof *at); /* a start point's key, or -1: any key */
     if (seeds) {
         FILE *sf = fopen(seeds, "r");
         while (sf && npool < cap && fgets(p, sizeof p, sf)) {
@@ -323,6 +326,19 @@ int main(int argc, char **argv)
             if (*p)
                 pool[npool++] = strdup(p);
         }
+        if (sf)
+            fclose(sf);
+        nseeds = npool;
+    }
+    for (int i = 0; i < npool; i++)
+        at[i] = -1;
+    if (seeds_at) {
+        FILE *sf = fopen(seeds_at, "r");
+        char path[4600];
+        int k;
+        while (sf && npool < cap && fgets(p, sizeof p, sf))
+            if (sscanf(p, "%4599[^\t]\t%d", path, &k) == 2)
+                at[npool] = k, pool[npool++] = strdup(path);
         if (sf)
             fclose(sf);
         nseeds = npool;
@@ -339,10 +355,15 @@ int main(int argc, char **argv)
         int prefix = 0, wizard;
         unsigned long gseed = 0;
         if (npool && pick(2)) {
-            par = pool[pick(npool)];
+            int pi = pick(npool);
+            par = pool[pi];
             if (keylog_read(par, &PK) != 0 || !PK.nkeys)
                 continue;
-            prefix = pick(PK.nkeys);
+            if (at[pi] >= 0) {
+                prefix = (at[pi] < PK.nkeys ? at[pi] : PK.nkeys) - pick(30);
+                prefix = prefix < 0 ? 0 : prefix;
+            } else
+                prefix = pick(PK.nkeys);
             wizard = strstr(PK.rc, "playmode:debug") || strstr(PK.options, "playmode:debug");
         } else
             gseed = seed * 0x100000001B3ULL + (unsigned long) gi * 7919UL + 1, wizard = pick(100) < wizpct;
@@ -369,7 +390,7 @@ int main(int argc, char **argv)
         if (WIFEXITED(st) && WEXITSTATUS(st) == 1) {
             found++;
             if (npool < cap)
-                pool[npool++] = strdup(p);
+                at[npool] = -1, pool[npool++] = strdup(p);
         } else if (WIFSIGNALED(st)) { /* a panic or a crash: its keys up to the end, for certification against stock */
             crashes++;
             snprintf(p, sizeof p, "%s/crash/z%lu_%05d.keys", out, seed, gi);

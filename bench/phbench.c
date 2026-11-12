@@ -1,24 +1,57 @@
 /* phbench: engine throughput on recorded games, as a vector env steps them.
  *
- *   phbench LIST --lib DIR [--games-per-core G] [--cpus 0,2,4] [--passes P]
+ *   phbench LIST --lib DIR [--games-per-core G] [--cpus 0,2,4] [--passes P] [--trainer] [--sample FILE]
  *
  * LIST has one game per line: key log, first timed key, end key. Each worker is pinned to one CPU and holds G games; it steps
  * them round-robin, one key per game in turn. Keys before a game's window replay untimed (the young workload starts at key 0,
  * the mature one at key 8,000 of champion games), and a game that ends or leaves its window is replaced by the worker's next
  * game. Only window keys are timed. The library is loaded from DIR (dlopen), so one binary times any two builds (bench/ab.sh).
- * Prints keys/s and turns/s over all workers and the slowest and fastest worker. */
+ * Prints keys/s and turns/s over all workers and the slowest and fastest worker.
+ *
+ * --trainer fills as PufferLib's env does: partial fills on every key, and one full fill (ph_refresh) whenever the game is
+ * back at its command prompt (no menu, text or yes/no prompt and no --More--), which is where an agent's step ends.
+ * --sample FILE samples the program counter every 200 us of CPU time (SIGPROF) and writes the samples inside the library as
+ * offsets, one per line, for bench/attribute.py. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <pthread.h>
 #include <sched.h>
 #include <stdint.h>
 #include <time.h>
+#include <signal.h>
+#include <sys/time.h>
+#include <ucontext.h>
+#include <link.h>
 #include "pufferhack.h"
 #include "../verify/src/keylog.h"
 
 static void (*p_default)(ph_config *);
 static ph_game *(*p_start)(ph_obs *, const ph_config *);
 static ph_game *(*p_step)(ph_game *, ph_obs *);
+static ph_game *(*p_refresh)(ph_game *, ph_obs *);
+static int trainer;
+static unsigned long lib_lo, lib_hi;
+static unsigned long *samples;
+static volatile long nsamples, sample_cap;
+static void on_prof(int sig, siginfo_t *si, void *uc)
+{
+    (void) sig, (void) si;
+    unsigned long pc = (unsigned long) ((ucontext_t *) uc)->uc_mcontext.gregs[REG_RIP];
+    long i = __atomic_fetch_add(&nsamples, 1, __ATOMIC_RELAXED);
+    if (i < sample_cap)
+        samples[i] = pc >= lib_lo && pc < lib_hi ? pc - lib_lo : 0;
+}
+static int find_lib(struct dl_phdr_info *in, size_t sz, void *data)
+{
+    (void) sz, (void) data;
+    if (!strstr(in->dlpi_name, "libpufferhack"))
+        return 0;
+    lib_lo = in->dlpi_addr;
+    for (int i = 0; i < in->dlpi_phnum; i++)
+        if (in->dlpi_phdr[i].p_type == PT_LOAD && in->dlpi_addr + in->dlpi_phdr[i].p_vaddr + in->dlpi_phdr[i].p_memsz > lib_hi)
+            lib_hi = in->dlpi_addr + in->dlpi_phdr[i].p_vaddr + in->dlpi_phdr[i].p_memsz;
+    return 1;
+}
 static void (*p_end)(ph_game *);
 
 typedef struct { char *path; int start, end; } entry_t;
@@ -97,11 +130,14 @@ static int slot_start(slot_t *s, const entry_t *e, int w)
     s->o.tty_chars = buf(s, 13, ON(13), PH_TERM_LI * PH_TERM_CO);
     s->o.tty_colors = buf(s, 14, ON(14), PH_TERM_LI * PH_TERM_CO);
     s->o.tty_cursor = buf(s, 15, ON(15), 2);
-    s->o.misc = buf(s, 16, ON(16), PH_MISC_SIZE * sizeof(int));
+    s->o.misc = buf(s, 16, ON(16) || trainer, PH_MISC_SIZE * sizeof(int)); /* --trainer reads the prompt state */
     s->o.inv_state = buf(s, 17, ON(17), PH_INVENTORY_SIZE * PH_INV_STATE_FIELDS);
     s->o.inv_true_glyphs = buf(s, 18, ON(18), PH_INVENTORY_SIZE * sizeof(short));
 #undef ON
+    s->o.partial = (char) trainer;
     s->g = p_start(&s->o, &c);
+    if (s->g && trainer)
+        s->g = p_refresh(s->g, &s->o);
     __atomic_add_fetch(&n_start, 1, __ATOMIC_RELAXED);
     if (!s->g) {
         __atomic_add_fetch(&n_fail, 1, __ATOMIC_RELAXED);
@@ -143,6 +179,8 @@ static void *worker(void *arg)
                 continue;
             s->o.action = s->k.keys[s->at++];
             s->g = p_step(s->g, &s->o);
+            if (trainer && !s->o.done && !s->o.misc[0] && !s->o.misc[1] && !s->o.misc[2])
+                s->g = p_refresh(s->g, &s->o); /* the agent's step ends at the command prompt */
             k++;
         }
         t += now() - a;
@@ -172,7 +210,7 @@ static void *worker(void *arg)
 
 int main(int argc, char **argv)
 {
-    const char *lst = NULL, *lib = NULL, *cl = NULL;
+    const char *lst = NULL, *lib = NULL, *cl = NULL, *sfile = NULL;
     for (int i = 1; i < argc; i++) {
 #define ARG() (i + 1 < argc ? argv[++i] : "")
         if (!strcmp(argv[i], "--lib")) lib = ARG();
@@ -180,11 +218,14 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--cpus")) cl = ARG();
         else if (!strcmp(argv[i], "--passes")) passes = atoi(ARG());
         else if (!strcmp(argv[i], "--dat")) dat = ARG();
+        else if (!strcmp(argv[i], "--trainer")) trainer = 1;
+        else if (!strcmp(argv[i], "--sample")) sfile = ARG();
         else if (argv[i][0] != '-' && !lst) lst = argv[i];
         else lst = NULL, i = argc;
     }
     if (!lst || !lib || gpc < 1 || passes < 1) {
-        fprintf(stderr, "usage: phbench LIST --lib DIR [--games-per-core G] [--cpus 0,2,4] [--passes P] [--dat DIR]\n");
+        fprintf(stderr, "usage: phbench LIST --lib DIR [--games-per-core G] [--cpus 0,2,4] [--passes P] [--dat DIR] [--trainer] "
+                        "[--sample FILE]\n");
         return 2;
     }
     char p[4600];
@@ -195,8 +236,8 @@ int main(int argc, char **argv)
         return 2;
     }
     p_default = dlsym(h, "ph_config_default"), p_start = dlsym(h, "ph_start"), p_step = dlsym(h, "ph_step");
-    p_end = dlsym(h, "ph_end");
-    if (!p_default || !p_start || !p_step || !p_end) {
+    p_end = dlsym(h, "ph_end"), p_refresh = dlsym(h, "ph_refresh");
+    if (!p_default || !p_start || !p_step || !p_end || !p_refresh) {
         fprintf(stderr, "phbench: %s lacks the ph_* API\n", p);
         return 2;
     }
@@ -237,6 +278,17 @@ int main(int argc, char **argv)
     }
     fclose(f);
     worker_t *W = calloc((size_t) ncpu, sizeof *W);
+    if (sfile) {
+        dl_iterate_phdr(find_lib, NULL);
+        sample_cap = 1L << 24;
+        samples = calloc((size_t) sample_cap, sizeof *samples);
+        struct sigaction sa;
+        memset(&sa, 0, sizeof sa);
+        sa.sa_sigaction = on_prof, sa.sa_flags = SA_SIGINFO | SA_RESTART;
+        sigaction(SIGPROF, &sa, NULL);
+        struct itimerval it = { { 0, 200 }, { 0, 200 } };
+        setitimer(ITIMER_PROF, &it, NULL);
+    }
     double t0 = now();
     for (int w = 0; w < ncpu; w++)
         W[w].w = w, pthread_create(&W[w].th, NULL, worker, &W[w]);
@@ -248,6 +300,17 @@ int main(int argc, char **argv)
         double r = W[w].sec > 0 ? W[w].keys / W[w].sec : 0;
         rate += r;
         lo = r < lo ? r : lo, hi = r > hi ? r : hi;
+    }
+    if (sfile) {
+        struct itimerval off = { { 0, 0 }, { 0, 0 } };
+        setitimer(ITIMER_PROF, &off, NULL);
+        FILE *sf = fopen(sfile, "w");
+        long n = nsamples < sample_cap ? nsamples : sample_cap;
+        for (long i = 0; sf && i < n; i++)
+            fprintf(sf, "%lx\n", samples[i]);
+        if (sf)
+            fclose(sf);
+        fprintf(stderr, "phbench: %ld samples, %ld outside the library\n", n, (long) 0);
     }
     double tr = 0;
     for (int w = 0; w < ncpu; w++)
