@@ -164,7 +164,7 @@ def mutate_file(rel, text, lines, start_id, drop):
         starts.append(m.end())
     L = code.split('\n')
     rows, out_edits, nid = [], [], start_id
-    prev_last, cont, depth = ';', False, 0
+    prev_last, cont, depth, shadow = ';', False, 0, 0
     for ln in range(1, len(L) + 1):
         line = L[ln - 1]
         st = line.strip()
@@ -172,7 +172,12 @@ def mutate_file(rel, text, lines, start_id, drop):
         cont = line.rstrip().endswith('\\')
         if not st:
             continue
-        if st.startswith('#') or was_cont:
+        if st.startswith('#'):  # the check build's audit code (#ifdef PH_SHADOW) is the instrument, not the engine
+            if shadow:
+                shadow += 1 if re.match(r'#\s*if', st) else -1 if re.match(r'#\s*endif', st) else 0
+            elif re.match(r'#\s*ifdef\s+PH_SHADOW\b', st):
+                shadow = 1
+        if shadow or st.startswith('#') or was_cont:
             prev_last = ';'
             continue
         t = tokens(line)
@@ -463,7 +468,7 @@ def corpus_lists(vdir, mode, extra=None):
     return [(p, k) for c in sel for (cc, p, k) in rows if cc == c and keep(p)]
 
 
-MODEARGS = {'default': [], 'extra': [], 'bindall': ['--bind-all'], 'ckpt': ['--ckpt', '97', '--probes']}
+MODEARGS = {'default': [], 'extra': [], 'bindall': ['--bind-all'], 'ckpt': ['--ckpt', '97', '--probes'], 'partial': ['--partial']}
 
 
 def shard(rows, n):

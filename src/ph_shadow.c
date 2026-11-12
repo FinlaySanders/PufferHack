@@ -154,6 +154,58 @@ ph_shadow_memos(void)
     }
 }
 
+/* stock's acurr() (attrib.c), the reference for the engine's acurr_hot() and the status export acurr_status() */
+static schar
+ph_shadow_acurr_stock(int x)
+{
+    int tmp = (u.abon.a[x] + u.atemp.a[x] + u.acurr.a[x]);
+
+    if (x == A_STR) {
+        if (tmp >= 125 || (uarmg && uarmg->otyp == GAUNTLETS_OF_POWER))
+            return (schar) 125;
+        return (schar) ((tmp <= 3) ? 3 : tmp);
+    } else if (x == A_CHA) {
+        if (tmp < 18 && (youmonst.data->mlet == S_NYMPH || u.umonnum == PM_SUCCUBUS || u.umonnum == PM_INCUBUS))
+            return (schar) 18;
+    } else if (x == A_CON) {
+        if (uwep && uwep->oartifact == ART_OGRESMASHER)
+            return (schar) 25;
+    } else if (x == A_INT || x == A_WIS) {
+        if (uarmh && uarmh->otyp == DUNCE_CAP)
+            return (schar) 6;
+    }
+    return (schar) ((tmp >= 25) ? 25 : (tmp <= 3) ? 3 : tmp);
+}
+
+/* the hero's attributes and the floor-object index (attrib.c, monmove.c) */
+static void
+ph_shadow_hero_objects(void)
+{
+    static const int status_order[6] = { A_STR, A_DEX, A_CON, A_INT, A_WIS, A_CHA };
+    long st[6];
+    int i, n;
+    struct obj *o;
+
+    acurr_status(st);
+    for (i = 0; i < 6; i++) {
+        CHECK("acurr (acurr_hot)", status_order[i], -1, ACURR(status_order[i]), ph_shadow_acurr_stock(status_order[i]));
+        CHECK("acurr_status (status order)", i, -1, st[i], ph_shadow_acurr_stock(status_order[i]));
+    }
+    if (nh_fobj_valid && nh_fobj_count >= 0) {
+        for (o = fobj, n = 0; o; o = o->nobj, n++) {
+            int k = nh_fobj_lo + n;
+
+            if (n >= nh_fobj_count)
+                ph_shadow_fail("floor-object index (entries)", n, -1, nh_fobj_count, n + 1);
+            CHECK("floor-object index (order)", n, -1, (long) (nh_fobj_ptr[k] == o), 1);
+            CHECK("floor-object index (x)", o->ox, o->oy, nh_fobj_x[k], o->ox);
+            CHECK("floor-object index (y)", o->ox, o->oy, nh_fobj_y[k], o->oy);
+            CHECK("floor-object index (nh_fidx)", o->ox, o->oy, o->nh_fidx, k);
+        }
+        CHECK("floor-object index (entries)", -1, -1, nh_fobj_count, n);
+    }
+}
+
 void
 ph_shadow_audit(void)
 {
@@ -161,5 +213,6 @@ ph_shadow_audit(void)
         return;
     ph_shadow_movement();
     ph_shadow_memos();
+    ph_shadow_hero_objects();
 }
 #endif /* PH_SHADOW */

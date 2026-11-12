@@ -303,7 +303,9 @@ Audited so far:
 - the terrain plane;
 - the inventory memos: hidden gold, leash count, carried weight and gold;
 - the deepest-level memo;
-- the object-knowledge mirror.
+- the object-knowledge mirror;
+- `acurr()` and the status export `acurr_status()`, against stock's `acurr()` formula;
+- the floor-object index: order, positions and back-pointers.
 
 The quick and full tiers pass on it.
 
