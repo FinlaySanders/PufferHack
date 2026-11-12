@@ -356,8 +356,8 @@ used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100
 - **Corrected:** that run's confirmation counted any failing certify run as a catch, and a one-game run always fails on
   its unplanted controls: 50 of its catches were games certify passed. Re-scored with the game's own verdict, and with the
   later scenarios: 5,634 of 8,567 reached, 65.8%, in 52 minutes (16 with today's confirmation timeout) instead of 109.
-- **Past the cap:** of 150 capped survivors replayed on up to 1,000 games per mode, 23 were caught. The full score is
-  therefore about 69-70%.
+- **Past the cap:** all 2,292 capped survivors replayed on up to 1,000 games per mode: 244 caught, 175 survive every game
+  that reaches them, 1,873 survive 1,000. That makes 5,878 of 8,567 reached, 68.6%, and still a lower bound.
 - **API and engine loop:** 22.0% to 70.1%.
 - **Probe API alone:** 36 of 299 caught to 265 of 298 reached.
 - **Inventory export (`inv_export_item`, `inv_shift`):** 1 of 48 to 37 of 48.
