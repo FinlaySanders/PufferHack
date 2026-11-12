@@ -187,3 +187,6 @@ test: all
 	$(BUILD)/test/ckpt_diff $(abspath $(BUILD))/dat
 	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/config tests/config.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
 	rm -rf $(BUILD)/test/config.d && mkdir -p $(BUILD)/test/config.d && $(BUILD)/test/config $(abspath $(BUILD))/dat $(BUILD)/test/config.d
+	$(CC) -O1 -Wall -Wextra -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify/src \
+	  -o $(BUILD)/test/keylog tests/keylog.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
+	rm -rf $(BUILD)/test/keylog.d && $(BUILD)/test/keylog $(abspath $(BUILD))/dat $(BUILD)/test/keylog.d 20 1000

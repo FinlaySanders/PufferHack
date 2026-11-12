@@ -24,6 +24,9 @@
   - the wizard-mode `wizkit`;
   - `spawn_monsters` and `underfoot_glyphs`;
   - the seeded clock's moon.
+- `keylog.c`: games played as the trainer plays them (its options and bindings, partial fills with a refresh after every
+  key), each logged with `include/ph_keylog.h`; every log reads back as the verifier reads it. `make test` leaves the logs
+  in `build/test/keylog.d`, for `verify/certify_run.sh build/test/keylog.d build`.
 
 The tests of engine internals use the engine's own interface through `engine.h`; programs use `include/pufferhack.h`.
 Exactness against stock NLE is checked by `verify/` (see its README).
