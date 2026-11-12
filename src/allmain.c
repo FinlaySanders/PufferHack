@@ -92,6 +92,7 @@ boolean resuming;
     context.move = 0;
 
     program_state.in_moveloop = 1;
+    PH_START_DONE();
     for (;;) {
 #ifdef SAFERHANGUP
         if (program_state.done_hup)
@@ -130,6 +131,7 @@ boolean resuming;
                     nh_movers_valid = 1; /* v2.2b */
                     {
                         unsigned int n = 0; /* the count stays in a register: nothing in the loop reads nh_movers_n */
+                        PH_SCOPE(PH_ALLOT);
 
                         for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
                             __builtin_prefetch(mtmp->nmon); /* v1.8 */

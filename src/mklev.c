@@ -1181,6 +1181,7 @@ boolean skip_lvl_checks;
 void
 mklev()
 {
+    PH_SCOPE(PH_MKLEV);
     struct mkroom *croom;
     int ridx;
 

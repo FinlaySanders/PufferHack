@@ -24,6 +24,7 @@ int rmtyp;
 void
 dosounds()
 {
+    PH_SCOPE(PH_SOUNDS);
     register struct mkroom *sroom;
     register int hallu, vx, vy;
 #if defined(AMIGA) && defined(AZTEC_C_WORKAROUND)

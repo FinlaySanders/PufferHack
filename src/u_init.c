@@ -676,6 +676,7 @@ register char sym;
 void
 u_init()
 {
+    PH_SCOPE(PH_CHAR);
     register int i;
     struct u_roleplay tmpuroleplay = u.uroleplay; /* set by rcfile options */
 

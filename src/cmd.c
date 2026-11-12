@@ -4891,6 +4891,7 @@ void
 NH_CYC(rhack)(cmd)
 register char *cmd;
 {
+    PH_SCOPE(PH_HERO);
     int spkey;
     boolean prefix_seen, bad_command,
         firsttime = (cmd == 0);

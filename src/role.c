@@ -2019,6 +2019,7 @@ boolean preselect;
 void
 role_init()
 {
+    PH_SCOPE(PH_CHAR);
     int alignmnt;
     struct permonst *pm;
 

@@ -277,6 +277,7 @@ pline
 VA_DECL(const char *, line)
 #endif /* USE_STDARG | USE_VARARG */
 {       /* start of vpline() or of nested block in USE_OLDARG's pline() */
+    PH_SCOPE(PH_PLINE);
     /* Was process-shared function-local static — env A would
      * leak in_pline=1 across yields into env B's pline, suppressing
      * legitimate output. Per-env now. */

@@ -162,6 +162,7 @@ int
 NH_CYC(dochugw)(mtmp)
 register struct monst *mtmp;
 {
+    PH_SCOPE(PH_DOCHUG);
     int x = mtmp->mx, y = mtmp->my, dx = x - u.ux, dy = y - u.uy;
     unsigned long long spw = nh_spw[mtmp->mnum]; /* elig: mnum */
     int fast = nh_mt2_fast && mt2_eligible_at(mtmp, spw, dx, dy); /* pure, so ahead of canspotmon() */
@@ -1861,6 +1862,7 @@ dochug_fast(mtmp, spw)
 register struct monst *mtmp;
 unsigned long long spw; /* nh_spw[] of mtmp's species, read by the eligibility test */
 {
+    PH_SCOPE(PH_MFAST);
     register struct permonst *mdat = mtmp->data;
     register int tmp = 0;
     int inrange = 0, nearby = 0, scared = 0;
@@ -2369,6 +2371,7 @@ m_move(mtmp, after)
 register struct monst *mtmp;
 register int after;
 {
+    PH_SCOPE(PH_MMOVE);
     register int appr;
     xchar gx, gy, nix, niy, chcnt;
     int chi; /* could be schar except for stupid Sun-2 compiler */

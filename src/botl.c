@@ -278,6 +278,7 @@ extern void nle_rl_timebot_direct(void);
 void
 bot()
 {
+    PH_SCOPE(PH_BOT);
     /* dosave() flags completion by setting u.uhp to -1 */
     if ((u.uhp != -1) && youmonst.data) {
         if (!iflags.status_updates) {
@@ -297,6 +298,7 @@ bot()
 void
 timebot()
 {
+    PH_SCOPE(PH_BOT);
     if (flags.time) {
         if (!iflags.status_updates) {
             nle_rl_timebot_direct(); /* NLE: cheap cache pump */

@@ -1525,6 +1525,7 @@ free_dungeons()
 void
 freedynamicdata()
 {
+    PH_SCOPE(PH_END);
 #if defined(UNIX) && defined(MAIL)
     free_maildata();
 #endif

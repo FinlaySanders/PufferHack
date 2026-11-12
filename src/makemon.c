@@ -1117,6 +1117,7 @@ register struct permonst *ptr;
 register int x, y;
 int mmflags;
 {
+    PH_SCOPE(PH_MAKEMON);
     register struct monst *mtmp;
     struct monst fakemon;
     coord cc;

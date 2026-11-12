@@ -74,6 +74,33 @@ function counts against that function. Each function counts against its file's s
 The subsystem numbers explain a result. They are not the judge. A change that shrinks one subsystem's share can still
 slow the engine through its cache footprint, so only `ab.sh` or the grid decides.
 
+## Time per phase of a turn
+
+`make phases` builds the engine into `build-phases/` with a timer on each phase of a turn:
+- the hero's command and the message text;
+- monster movement, and under it one monster's turn, the far fast path, `m_move`, `dog_move`, `mfndpos` and `mattacku`;
+- the per-turn sweeps (distress, the movement allotment, timers, regions, sounds, searching);
+- vision and its update loop, monster sight, the status line, the map flush, the overview and the observation fill;
+- the game start (options, dungeon, objects, character), level changes, level and monster creation, and the game end.
+
+`phbench` prints the tables when the library has them. Use one CPU, since the counters are shared:
+
+```
+make phases
+bench/phbench bench/mature.tsv --lib build-phases --cpus 2 --games-per-core 37 --trainer
+```
+
+Each phase's cycles are TSC cycles (3.19 GHz on the 14900K), exclusive of the phases it calls. The timer's own cost is
+calibrated at the end (about 15 cycles per call, in the phase and again in its caller) and subtracted. Each phase also
+counts the core RNG draws made in it. The clock stops while a game waits for a key, so a phase is never charged another
+game's time. There are two tables:
+- the timed window, which matches phbench's keys/s;
+- everything else: game starts and ends, and the mature workload's untimed replay (see the per-start column).
+
+A phase of a few tens of cycles per call is at the timer's resolution and can read slightly negative. The phases explain
+where time goes; `ab.sh` judges a change. `docs/SUBSYSTEMS.md` has the tables and what they mean. In other builds the
+timers compile to nothing: the release library is byte-identical with or without them.
+
 ## Comparing two builds
 
 ```

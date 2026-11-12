@@ -45,7 +45,7 @@ DATDLB = $(DATHELP) dungeon tribute bogusmon data engrave epitaph oracles option
 TOOLS = $(addprefix $(U)/,makedefs dgn_comp lev_comp dlb mkcanon)
 HDRS = $(wildcard include/*.h)
 
-.PHONY: all lib data install clean test verify bench shadow
+.PHONY: all lib data install clean test verify bench shadow phases
 all: lib data
 lib: $(BUILD)/libpufferhack.so
 data: $(BUILD)/dat/nhdat
@@ -133,6 +133,10 @@ verify: all
 # the check build: every cache audited against stock's state after every key (src/ph_shadow.c), in build-shadow/
 shadow:
 	$(MAKE) BUILD=build-shadow XDEFS=-DPH_SHADOW all
+
+# the phase-timing build: cycles and RNG draws per phase of a turn (src/ph_phases.c), in build-phases/
+phases:
+	$(MAKE) BUILD=build-phases XDEFS=-DPH_PHASES all
 
 # the throughput benchmark: bench/README.md
 bench: all bench/phbench

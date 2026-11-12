@@ -727,6 +727,7 @@ const char *ev;
 void
 initoptions()
 {
+    PH_SCOPE(PH_OPTIONS);
     initoptions_init();
 #ifdef SYSCF
 /* someday there may be other SYSCF alternatives besides text file */

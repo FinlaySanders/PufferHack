@@ -1402,6 +1402,7 @@ u_rooted()
 void
 NH_CYC(domove)()
 {
+    PH_SCOPE(PH_HERO);
         int ux1 = u.ux, uy1 = u.uy;
 
         domove_succeeded = 0L;

@@ -1384,6 +1384,7 @@ static inline void FDECL(nh_newsym_kept, (int, int, int, int));
 void
 see_monsters()
 {
+    PH_SCOPE(PH_SEEMON);
     register struct monst *mon;
     int new_warn_obj_cnt = 0, s, hero_kept, warn_obj;
 
@@ -2022,6 +2023,7 @@ void
 NH_CYC(flush_screen)(cursor_on_u)
 int cursor_on_u;
 {
+    PH_SCOPE(PH_FLUSH);
     /* Prevent infinite loops on errors:
      *      flush_screen->print_glyph->impossible->pline->flush_screen
      */

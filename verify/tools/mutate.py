@@ -13,7 +13,7 @@ import os, re, sys, json, shutil, subprocess, hashlib
 
 LIBDIRS = ['src', 'win/tty', 'win/rl']
 LIBFILE = lambda rel: rel.startswith(('src/', 'win/tty/')) and rel.endswith('.c') or rel == 'win/rl/winrl.cc'  # the Makefile's LIBSRC
-SKIP = {'src/ph_digest.c', 'src/ph_mut.c', 'src/ph_shadow.c'}  # the digest is the verifier's instrument, not the engine under test
+SKIP = {'src/ph_digest.c', 'src/ph_mut.c', 'src/ph_shadow.c', 'src/ph_phases.c'}  # the instruments, not the engine under test
 STOCKDIRS = ['src', 'sys/unix', 'sys/share', 'win/tty', 'win/rl', 'win/share']
 TYPEKW = set('''int char long short unsigned signed float double void struct union enum const static register volatile extern
 auto boolean schar uchar xchar coord size_t ssize_t uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t int64_t
@@ -178,7 +178,7 @@ def mutate_file(rel, text, lines, start_id, drop):
                 shadow += 1 if re.match(r'#\s*if', st) else -1 if re.match(r'#\s*endif', st) else 0
             elif re.match(r'#\s*ifdef\s+PH_SHADOW\b', st):
                 shadow = 1
-        if shadow or st.startswith('#') or was_cont:
+        if shadow or st.startswith('#') or was_cont or re.match(r'PH_[A-Z_]+\(', st):  # the phase timers (include/ph_phases.h)
             prev_last = ';'
             continue
         t = tokens(line)

@@ -1267,6 +1267,7 @@ goto_level(newlevel, at_stairs, falling, portal)
 d_level *newlevel;
 boolean at_stairs, falling, portal;
 {
+    PH_SCOPE(PH_LEVEL);
     int fd, l_idx;
     xchar new_ledger;
     boolean cant_go_back, great_effort,

@@ -820,6 +820,7 @@ void
 NH_CYC(vision_recalc)(control)
 int control;
 {
+    PH_SCOPE(PH_VISION);
     char **temp_array; /* points to the old vision array */
     char **next_array; /* points to the new vision array */
     int k;             /* the new array is could_see[k] */
@@ -1098,6 +1099,7 @@ int control;
      *      enough for now.
      */
     { unsigned long long nh_t2_ = NH_VIS_TSC();
+    PH_SCOPE(PH_VISUPD);
     unsigned rows; /* the rows the loop visits */
     int ux = u.ux; /* the seen angle of a cell: sv[(col >= ux) + (col > ux)] (stock steps sv by colbump) */
     char starts[32], stops[32]; /* each row's min and max positions over the old and new bounds */

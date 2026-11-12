@@ -778,6 +778,7 @@ lev_map_spec(enum lev_map_idx idx)
 void
 init_dungeons()
 {
+    PH_SCOPE(PH_DUNGEON);
     dlb *dgn_file;
     register int i, cl = 0, cb = 0;
     register s_level *x;
@@ -2668,6 +2669,7 @@ int cells_done;
 void
 NH_CYC(recalc_mapseen)()
 {
+    PH_SCOPE(PH_MAPSEEN);
     /* the full recalculation: leaving the level and the overviews; vision recalcs run recalc_mapseen_track() */
     {
     mapseen *mptr;

@@ -727,6 +727,7 @@ nh_engr_here(int x, int y)
     return (unsigned) x < COLNO && (unsigned) y < ROWNO && ((level.move_columns[x + 1].engr >> y) & 1U);
 }
 #define NH_CYC(n) n
+#include "ph_phases.h"
 /* vision (lazy slot 2, never in a checkpoint): vis_clean[k] = every nonzero byte of could_see[k] lies inside its row bounds */
 #define NH_VISCACHE_SLOT 2
 struct nh_vis_cache { unsigned char vis_clean[2]; };

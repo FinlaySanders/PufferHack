@@ -78,6 +78,7 @@ static int
 RND(int x)
 {
     int r = (int) (isaac64_next_uint64(nle_rng_state(CORE)) % x);
+    PH_DRAW();
 
     return nle_rng_trace("RND", x, r);
 }

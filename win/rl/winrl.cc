@@ -598,6 +598,7 @@ NetHackRL::fill_obs_blank(nle_obs *obs)
 void
 NetHackRL::fill_obs(nle_obs *obs)
 {
+    PH_SCOPE(PH_OBS);
     fill_obs_state(obs);
     /* a partial fill in normal play (nle_partial below) adds only the message: it skips the full fill's frame */
     if (obs->partial && program_state.in_moveloop && !program_state.gameover && iflags.window_inited) {
@@ -2001,6 +2002,7 @@ NetHackRL::rl_timebot_direct()
 void
 NetHackRL::rl_fill_obs_direct(nle_obs *obs)
 {
+    PH_SCOPE(PH_OBS);
     if (current_nle_ctx && current_nle_ctx->rl_instance)
         instance->fill_obs(obs);
 }

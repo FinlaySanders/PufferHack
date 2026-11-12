@@ -799,6 +799,7 @@ struct monst *mtmp;
 void
 NH_CYC(mcalcdistress)()
 {
+    PH_SCOPE(PH_DISTRESS);
     struct monst *mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
@@ -845,6 +846,7 @@ NH_CYC(mcalcdistress)()
 int
 NH_CYC(movemon)()
 {
+    PH_SCOPE(PH_MON);
     register struct monst *mtmp, *nh_ln = (struct monst *) 0;
     register boolean somebody_can_move = FALSE;
     int nh_ai = 0, nh_keep = 0; /* v2.2b: array mode while the movers invariant holds (nh_movers_valid only falls during a pass) */
@@ -2078,6 +2080,7 @@ nexttry: /* eels prefer the water, but if there is no water nearby,
 int
 mfndpos(struct monst *mon, coord *poss, long *info, long flag)
 {
+    PH_SCOPE(PH_MFNDPOS);
     return mfndpos_masked(mon, poss, info, flag);
 }
 

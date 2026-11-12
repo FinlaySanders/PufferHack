@@ -53,6 +53,7 @@ static int find_lib(struct dl_phdr_info *in, size_t sz, void *data)
     return 1;
 }
 static void (*p_end)(ph_game *);
+static void (*p_window)(int); /* the phase-timing build: count only window keys */
 
 typedef struct { char *path; int start, end; } entry_t;
 static entry_t *list;
@@ -173,6 +174,8 @@ static void *worker(void *arg)
     while (live) {
         double a = now();
         long k = 0;
+        if (p_window)
+            p_window(1);
         for (int i = 0; i < gpc; i++) {
             slot_t *s = &S[i];
             if (!s->live)
@@ -183,6 +186,8 @@ static void *worker(void *arg)
                 s->g = p_refresh(s->g, &s->o); /* the agent's step ends at the command prompt */
             k++;
         }
+        if (p_window)
+            p_window(0);
         t += now() - a;
         W->keys += k;
         for (int i = 0; i < gpc; i++) {
@@ -237,6 +242,7 @@ int main(int argc, char **argv)
     }
     p_default = dlsym(h, "ph_config_default"), p_start = dlsym(h, "ph_start"), p_step = dlsym(h, "ph_step");
     p_end = dlsym(h, "ph_end"), p_refresh = dlsym(h, "ph_refresh");
+    p_window = (void (*)(int)) dlsym(h, "ph_phases_window");
     if (!p_default || !p_start || !p_step || !p_end || !p_refresh) {
         fprintf(stderr, "phbench: %s lacks the ph_* API\n", p);
         return 2;
@@ -315,6 +321,9 @@ int main(int argc, char **argv)
             out += samples[i] == 0;
         fprintf(stderr, "phbench: %ld samples, %ld outside the library\n", n, out);
     }
+    void (*report)(void) = (void (*)(void)) dlsym(h, "ph_phases_report"); /* the phase-timing build (make phases) */
+    if (report)
+        report();
     double tr = 0;
     for (int w = 0; w < ncpu; w++)
         tr += W[w].sec > 0 ? W[w].turns / W[w].sec : 0;

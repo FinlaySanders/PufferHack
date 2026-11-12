@@ -391,6 +391,7 @@ int
 NH_CYC(mattacku)(mtmp)
 register struct monst *mtmp;
 {
+    PH_SCOPE(PH_MATTACKU);
     struct attack *mattk, alt_attk;
     int i, j = 0, tmp, sum[NATTK], nslots;
     struct permonst *mdat = mtmp->data, *sdat;

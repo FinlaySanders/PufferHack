@@ -179,6 +179,7 @@ boolean domaterial;
 void
 init_objects()
 {
+    PH_SCOPE(PH_OBJECTS);
     register int i, first, last, sum;
     register char oclass;
 #ifdef TEXTCOLOR

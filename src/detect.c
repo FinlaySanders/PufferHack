@@ -1717,6 +1717,7 @@ int
 NH_CYC(dosearch0)(aflag)
 register int aflag; /* intrinsic autosearch vs explicit searching */
 {
+    PH_SCOPE(PH_SEARCH);
 #ifdef GCC_BUG
     /* Some old versions of gcc seriously muck up nested loops.  If you get
      * strange crashes while searching in a version compiled with gcc, try

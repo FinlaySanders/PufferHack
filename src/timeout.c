@@ -478,6 +478,7 @@ int how, which;
 void
 NH_CYC(nh_timeout)()
 {
+    PH_SCOPE(PH_TIMEOUT);
     register struct prop *upp;
     struct kinfo *kptr;
     boolean was_flying;

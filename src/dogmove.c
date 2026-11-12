@@ -925,6 +925,7 @@ dog_move(mtmp, after)
 register struct monst *mtmp;
 int after; /* this is extra fast monster movement */
 {
+    PH_SCOPE(PH_PET);
     int omx, omy; /* original mtmp position */
     int appr, whappr, udist;
     int i, j, k;

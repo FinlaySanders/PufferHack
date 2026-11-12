@@ -134,6 +134,7 @@ void
 NH_CYC(do_light_sources)(cs_rows)
 char **cs_rows;
 {
+    PH_SCOPE(PH_LIGHT);
     int x, y, min_x, max_x, max_y, offset;
     char *limits;
     short at_hero_range = 0;

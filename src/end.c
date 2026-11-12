@@ -1267,6 +1267,7 @@ STATIC_OVL void
 really_done(how)
 int how;
 {
+    PH_SCOPE(PH_END);
     boolean taken;
     char pbuf[BUFSZ];
     winid endwin = WIN_ERR;

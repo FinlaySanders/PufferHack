@@ -395,6 +395,7 @@ clear_regions()
 void
 run_regions()
 {
+    PH_SCOPE(PH_REGIONS);
     register int i, j, k;
     int f_indx;
 

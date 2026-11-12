@@ -342,6 +342,7 @@ void
 mainloop(fcontext_transfer_t ctx_transfer)
 {
     current_nle_ctx->returncontext = ctx_transfer.ctx;
+    PH_GAME_START();
 #if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
     /* ASan isn't happy with fcontext's assembly.
      * See: https://bugs.llvm.org/show_bug.cgi?id=27627 and
@@ -565,7 +566,9 @@ nle_yield(void *notdone)
      * compiler cached pre-jump would hit the OLD thread's slot (whatever
      * env it moved on to). The value is stable; the slot is not. */
     nle_ctx_t *nle = current_nle_ctx;
+    PH_PAUSE();
     fcontext_transfer_t t = jump_fcontext(nle->returncontext, notdone);
+    PH_RESUME();
 #if __has_feature(address_sanitizer) || defined(__SANITIZE_ADDRESS__)
     fcontext_stack_t *stack = &nle->stack;
     ASAN_UNPOISON_MEMORY_REGION((char *) stack->sptr - stack->ssize,
@@ -1475,6 +1478,7 @@ nle_teardown_check(void)
 void
 nle_end(nle_ctx_t *nle)
 {
+    PH_FORGET(nle->nh);
     /* Anchor this env before teardown: freedynamicdata, dlb_cleanup and
      * nle_fflush all reach state through the thread-locals, and nle_end
      * may run on a thread whose last nle_* call was for a DIFFERENT env
