@@ -82,8 +82,8 @@ on the engine: equal on every line stock wrote before it aborted.
 | `regress_setseed`, `regress_pre`, `regress_ckpt`, `regress_probe` | 1, 3, 3, 1 | | in the repository | the special modes below |
 | `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | with `keys_fz3` and `keys_wiz` below, the quick tier's `ci`; the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
 | `keys_fz3` | 234 | 493,037 | `pufferhack-corpus-fuzz.tar.gz` (0.3 MB) | `fuzz.sh`'s games: each ran changed code no earlier game ran; part of `ci` |
-| `keys_wiz` | 520 | 145,397 | `pufferhack-corpus-scenarios.tar.gz` (0.1 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, polymorph, altars, fountains, Excalibur, holy water, trapdoors, hiders, monsters with items, vision); part of `ci` |
-| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,074 games) is what the quick tier runs |
+| `keys_wiz` | 640 | 178,207 | `pufferhack-corpus-scenarios.tar.gz` (0.2 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, scrolls, polymorph, altars and sacrifice, fountains, Excalibur, holy water, trapdoors, hiders, engulfing, monsters with items, vision); part of `ci` |
+| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,194 games) is what the quick tier runs |
 | `keys_reach`, `keys_reach_r1` | 3,222 + 2,778 | 10,041,217 | `pufferhack-corpus-reach.tar.gz` (7 MB) | the reach audit's generated games: quests, Sokoban, Minetown, the Planes, artifacts, shops |
 | `keys_trained` | 1,995 | 17,659,805 | `pufferhack-corpus-trained.tar.gz` (7 MB) | games of a trained agent (champion policy, 1B steps), recorded through PufferLib's NetHack env |
 
@@ -303,10 +303,10 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
 - **How a scenario works:** each is a short script over the public C API (ctypes, standard library only). It sets a game up
   with wizard-mode wishes, including terrain such as altars, fountains and traps. `^I ^I` identifies everything carried, so
   items can be found by name. It then answers prompts, and a random tail plays on.
-- **Coverage:** the 14 scenarios aim at branches no other game reaches: charging, enchanting, object polymorph, altars and
-  sacrifice, fountains and Excalibur, holy water, trapdoors and holes, hiders zapping upward, eggs, monsters with items,
-  vision.
-- **Results:** their 520 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
+- **Coverage:** the 17 scenarios aim at branches no other game reaches: charging, enchanting, object polymorph, altars and
+  sacrifice, fountains and Excalibur, holy water, every scroll, trapdoors and holes, hiders zapping upward, eggs,
+  engulfing, monsters with items, vision.
+- **Results:** their 640 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
   few sites. The remaining unreached code is a long tail of single branches, one scenario at a time.
 - **Bones:** games that save bones are kept out of the corpora. Saving bones releases the level, and stock leaves the
   released level's cells pointing at the freed objects. Its post-mortem state digest then reads freed memory (`o=2568771744`).

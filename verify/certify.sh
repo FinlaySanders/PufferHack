@@ -18,7 +18,7 @@
 # main run, and every negative control caught (--controls N, default 3: N faults planted in the comparison and N real state faults
 # poked into the live engine game, in 2N identical games; fewer identical games voids the run). --controls 0: UNCONTROLLED, exit 4.
 # A run that would pass with --refs, --known, --aborts other than this checkout's, or --ref-any, reports UNPINNED, exit 5.
-# SPEC: ci (13 corpora, 11,066 games), ci+excluded (+ keys_excluded, 11,074), NAME[,NAME...] (corpora of corpora/regress.tsv and
+# SPEC: ci (13 corpora, 11,186 games), ci+excluded (+ keys_excluded, 11,194), NAME[,NAME...] (corpora of corpora/regress.tsv and
 # of the fetched manifests in CORPORA_DATA, default corpora/data), a manifest (corpus, log relative to the manifest, sha256, keys),
 # a NAME.manifest.tsv table (logs in its directory's NAME/), or a list file (one key log per line).
 # quick: the regression corpus and ci+excluded in default and bind-all modes, plus the special-mode regression tests (pinned

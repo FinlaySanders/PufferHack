@@ -445,6 +445,65 @@ SCENARIOS.update({'trapdoor': trapdoor, 'excalibur': excalibur, 'fountain_dry': 
                   'hider': hider, 'eggs': eggs})
 
 
+def sacrifice(g, r):
+    """#offer of fresh corpses at an altar: own race, unicorns of each colour, the undead, pets' kin, cross-aligned altars"""
+    g.wish(r.choice(['lawful altar', 'neutral altar', 'chaotic altar', 'unaligned altar', 'altar']))
+    if r.random() < 0.5:
+        g.wish(r.choice(['blessed luckstone', 'cursed luckstone']))
+    for _ in range(r.randint(2, 6)):
+        c = r.choice(['human corpse', 'elf corpse', 'dwarf corpse', 'gnome corpse', 'orc corpse', 'white unicorn corpse',
+                      'gray unicorn corpse', 'black unicorn corpse', 'newt corpse', 'jackal corpse', 'human zombie corpse',
+                      'kobold mummy corpse', 'little dog corpse', 'kitten corpse', 'acid blob corpse', 'lichen corpse',
+                      'Medusa corpse', 'priest corpse', 'cockatrice corpse', 'wraith corpse'])
+        g.wish(c)
+        g.type('#offer\r')
+        g.answer_rest(1)
+        if g.misc(0):
+            l = g.letter('corpse')
+            g.key(l if l else ESC)
+        g.answer_rest()
+        g.wander(r.randint(0, 3), r)
+
+
+def scrolls(g, r):
+    """every scroll, blessed, uncursed or cursed, sometimes read while confused"""
+    names = ['identify', 'light', 'enchant weapon', 'enchant armor', 'remove curse', 'teleportation', 'destroy armor',
+             'create monster', 'punishment', 'confuse monster', 'scare monster', 'gold detection', 'food detection',
+             'magic mapping', 'fire', 'earth', 'amnesia', 'genocide', 'charging', 'taming', 'sleep', 'stinking cloud', 'blank paper']
+    if r.random() < 0.5:
+        g.wish(r.choice(['leather armor', 'elven mithril-coat', 'cursed -1 plate mail', 'small shield']))
+        g.use('W', r.choice(['armor', 'mithril', 'plate', 'shield']))
+    for n in r.sample(names, r.randint(3, 7)):
+        buc = r.choice(['blessed', 'uncursed', 'cursed'])
+        g.wish(f'{buc} scroll of {n}')
+        if r.random() < 0.3:
+            g.wish('potion of confusion')
+            g.use('q', 'potion', 'confusion')
+        g.use('r', 'scroll', n, then=[r.choice(['a', 'b', 'jackal', 'newt', '\r', '.'])])
+        g.answer_rest()
+        g.wander(r.randint(0, 5), r)
+
+
+def engulfed(g, r):
+    """monsters with offensive items while the hero is engulfed or polymorphed; globs that merge on the floor"""
+    if r.random() < 0.5:
+        g.type('#polyself\r')
+        g.text(r.choice(['jackal', 'dwarf', 'gnome lord', 'soldier ant', 'wolf', 'hill giant', 'vampire bat']))
+    for m in r.sample(['soldier', 'gnome lord', 'kobold shaman', 'orc shaman', 'dwarf lord', 'watch captain',
+                       'Grey-elf', 'ninja', 'lieutenant'], r.randint(2, 5)):
+        g.create(m)
+    g.create(r.choice(['purple worm', 'trapper', 'fog cloud', 'dust vortex', 'ochre jelly', 'lurker above', 'air elemental']))
+    if r.random() < 0.5:
+        g.wish(r.choice(['2 globs of gray ooze', '2 globs of brown pudding', '2 globs of black pudding', 'glob of green slime']))
+        g.use('d', 'glob')
+        g.wish('glob of gray ooze')
+        g.use('d', 'glob')
+    g.wander(r.randint(100, 400), r)
+
+
+SCENARIOS.update({'sacrifice': sacrifice, 'scrolls': scrolls, 'engulfed': engulfed})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('lib'), ap.add_argument('out')
