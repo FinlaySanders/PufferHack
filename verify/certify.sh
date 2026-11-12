@@ -2,7 +2,8 @@
 # certify.sh quick|full LIBDIR [--jobs N] [--out DIR] [--ref-any]
 # certify.sh --corpus SPEC --lib LIBDIR [--dat DIR] [--ref LIB] [--stock-dat DIR] [--bind-all] [--jobs N] [--fork-jobs N] [--out DIR]
 #            [--controls N] [--rerun-cap N] [--fresh FRACTION] [--urandom-fixed] [--phv NAME] [--ref-any] [--no-hash] [--keep]
-#            [--ckpt N] [--probes] (engine side: a checkpoint transplant every N keys, every probe after every key)
+#            [--ckpt N] [--probes] [--partial] (engine side: a checkpoint transplant every N keys, every probe after every key,
+#            the trainer's partial fills with nle_obs_refresh after every key)
 #            [--stock-digest SO] [--refs FILE] [--known FILE] [--aborts FILE] (pin files other than this checkout's are noted)
 # The digest-first stock differential (README.md): every game of SPEC on the engine library (LIBDIR/libpufferhack.so, which exports
 # ph_digest; game data LIBDIR/dat) and on untouched stock NLE 0.9.0 (stock/build.sh's reference), one process per core on each
@@ -45,6 +46,7 @@ if [ "$1" = quick ] || [ "$1" = full ]; then
         "ci|PASS|--corpus ci+excluded"
         "ci_bindall|PASS|--corpus ci+excluded --bind-all"
         "ci_ckpt|PASS|--corpus ci+excluded --ckpt 97 --probes"
+        "ci_partial|PASS|--corpus ci+excluded --partial"
         "regress_ckpt|PASS|--corpus regress_ckpt,regress_probe --ckpt 97 --probes --fork-jobs 1 --controls 1"
         "regress_ckpt_bindall|PASS|--corpus regress_ckpt --ckpt 97 --probes --bind-all --fork-jobs 1 --controls 1"
         "urandom|PASS|--corpus regress_urandom --urandom-fixed --controls 1"
@@ -81,7 +83,7 @@ while [ $# -gt 0 ]; do case $1 in
   --rerun-cap) CAP=$2; shift 2;; --fresh) FRESH=$2; shift 2;; --refs) REFS=$2; shift 2;; --aborts) ABORTS=$2; shift 2;;
   --known) KNOWN=$2; shift 2;; --phv) PHV=$2; shift 2;; --ref-any) REFANY=1; shift;; --urandom-fixed) URAND=1; shift;;
   --no-hash) HASH=0; shift;; --keep) KEEP=--keep; shift;;
-  --ckpt) ENGX="$ENGX --ckpt $2"; shift 2;; --probes) ENGX="$ENGX --probes"; shift;;
+  --ckpt) ENGX="$ENGX --ckpt $2"; shift 2;; --probes) ENGX="$ENGX --probes"; shift;; --partial) ENGX="$ENGX --partial"; shift;;
   *) echo "certify.sh: unknown argument $1" >&2; exit 2;; esac; done
 [ -n "$SPEC" ] && [ -n "$LIB" ] || { echo "usage: certify.sh --corpus SPEC --lib LIBDIR ... | certify.sh quick|full LIBDIR (see the header)" >&2; exit 2; }
 [ -n "${PHV_FAULT+x}${PHV_POKE+x}" ] && { echo "certify.sh: PHV_FAULT / PHV_POKE are set in the environment; controls are planted by this script only" >&2; exit 2; }

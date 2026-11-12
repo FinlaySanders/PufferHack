@@ -110,6 +110,7 @@ has one line per run and the tier's result. The tier passes when every run gives
 | `regress_bindall` | quick | `regress` + `regress_bindall`, bind-all mode, one engine process | PASS |
 | `ci`, `ci_bindall` | quick | `ci+excluded`, both modes | PASS |
 | `ci_ckpt` | quick | `ci+excluded`, default mode, with a checkpoint transplant every 97 keys and every probe after every key (`--ckpt 97 --probes`): checkpoints and probes as the trainer uses them must not move the game | PASS |
+| `ci_partial` | quick | `ci+excluded`, default mode, filled as the trainer fills (`--partial`): partial fills between keys, `nle_obs_refresh` after the start and after every key, so the refreshed observations must equal stock's | PASS |
 | `regress_ckpt`, `regress_ckpt_bindall` | quick | `regress_ckpt` + `regress_probe` with `--ckpt 97 --probes`, then `regress_ckpt` in bind-all mode, one engine process | PASS |
 | `urandom`, `urandom_bindall` | quick | `regress_urandom` with `build/urandom_fixed.so` preloaded: /dev/urandom reads as a fixed seed on both sides | PASS |
 | `badoptions`, `badoptions_bindall` | quick | `regress_pre` with `phv_pre`: options NetHack rejects, each with a wait before any hero exists | UNCONTROLLED (see below) |

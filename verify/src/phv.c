@@ -81,6 +81,7 @@ static struct {
     const char *lib, *dat, *ref, *sdat, *sdig, *mode;
     int jobs, fjobs, timeout, keep, no_emu, bindall, rerun_cap;
     int ckpt, probes;               /* engine side: --ckpt N transplants a checkpoint every N keys, --probes calls every probe */
+    int partial;                    /* engine side: --partial fills as the trainer does (partial fills, then nle_obs_refresh) */
     double fshare, fresh;
     unsigned long seed;
     const char *ignore;             /* state components statecmp ignores */
@@ -463,6 +464,7 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
     FO.inv_state = falloc(ON(17), &bufs[17], NLE_INVENTORY_SIZE * NLE_INV_STATE_FIELDS);
     FO.inv_true_glyphs = falloc(ON(18), &bufs[18], NLE_INVENTORY_SIZE * sizeof(short));
 #undef ON
+    FO.partial = (char) O.partial;
     uint64_t v[PHD_NCOMP], t0 = now_ns();
     struct pk pk;
     if (f_ws)
@@ -470,6 +472,8 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
     if (m_reset)
         m_reset();
     nle_ctx_t *c = f_start(&FO, NULL, &s);
+    if (O.partial) /* the trainer's reset: a full fill after the start's partial ones */
+        c = ((nle_ctx_t * (*) (nle_ctx_t *, nle_obs *)) psym("nle_obs_refresh"))(c, &FO);
     uint64_t a = __rdtsc();
     f_dig(c, &FO, PHD_STATE, f_ws, (unsigned long long *) v);
     r->tsc_dig += __rdtsc() - a;
@@ -496,6 +500,12 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
             probe_all(c, &FO);
         if (O.ckpt > 0 && !FO.done)
             c = ckpt_transplant(c, i, &s);
+        if (O.partial && !FO.done) { /* the trainer's step end: one full fill after the keys' partial ones */
+            static nle_ctx_t *(*refresh)(nle_ctx_t *, nle_obs *);
+            if (!refresh)
+                refresh = psym("nle_obs_refresh");
+            c = refresh(c, &FO);
+        }
         uint64_t m = __rdtsc();
         if (npoke)
             poke_apply(c, i, r);
@@ -2035,7 +2045,7 @@ static void usage(void)
     fprintf(stderr,
             "usage: phv certify LIST OUTDIR --lib DIR --dat DIR --ref LIB --stock-dat DIR --stock-digest SO [--jobs N]\n"
             "           [--fork-jobs N] [--bind-all] [--ignore STATE,...] [--timeout S] [--keep] [--rerun-cap N] [--fresh FRACTION]\n"
-            "           [--seed N] [--fault LOG:KEY:COMP,...] [--poke LOG:KEY:NAME,... --poke-lib SO] [--ckpt N] [--probes]\n"
+            "           [--seed N] [--fault LOG:KEY:COMP,...] [--poke LOG:KEY:NAME,... --poke-lib SO] [--ckpt N] [--probes] [--partial]\n"
             "       phv game fork|stock LOG [--perkey FILE] [--text-at K FILE] (same library options)\n"
             "       phv cmpkey FORK.pk STOCK.pk LOG [--fork-rc N] [--stock-rc N] [--ignore a,b]\n"
             "       phv id (the digest ids of --lib and --stock-digest)\n"
@@ -2069,6 +2079,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--bind-all")) O.bindall = 1, O.mode = "bind-all";
         else if (!strcmp(a, "--ckpt")) O.ckpt = atoi(ARG());
         else if (!strcmp(a, "--probes")) O.probes = 1;
+        else if (!strcmp(a, "--partial")) O.partial = 1;
         else if (!strcmp(a, "--ignore")) O.ignore = ARG();
         else if (!strcmp(a, "--rerun-cap")) O.rerun_cap = atoi(ARG());
         else if (!strcmp(a, "--fresh")) O.fresh = atof(ARG());
