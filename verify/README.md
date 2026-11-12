@@ -83,8 +83,8 @@ on the engine: equal on every line stock wrote before it aborted.
 | `regress_setseed`, `regress_pre`, `regress_ckpt`, `regress_probe` | 1, 3, 3, 1 | | in the repository | the special modes below |
 | `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | with `keys_fz3` and `keys_wiz` below, the quick tier's `ci`; the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
 | `keys_fz3` | 234 | 493,037 | `pufferhack-corpus-fuzz.tar.gz` (0.3 MB) | `fuzz.sh`'s games: each ran changed code no earlier game ran; part of `ci` |
-| `keys_wiz` | 820 | 257,191 | `pufferhack-corpus-scenarios.tar.gz` (0.2 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, scrolls, polymorph, altars and sacrifice, fountains, Excalibur, holy water, trapdoors, hiders, fumbling, scroll writing, random option sets, engulfing, monsters with items, vision); part of `ci` |
-| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,374 games) is what the quick tier runs |
+| `keys_wiz` | 826 | 258,952 | `pufferhack-corpus-scenarios.tar.gz` (0.2 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, scrolls, polymorph, altars and sacrifice, fountains, Excalibur, holy water, trapdoors, hiders, fumbling, scroll writing, random option sets, engulfing, monsters with items, vision); part of `ci` |
+| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,380 games) is what the quick tier runs |
 | `keys_reach`, `keys_reach_r1` | 3,222 + 2,778 | 10,041,217 | `pufferhack-corpus-reach.tar.gz` (7 MB) | the reach audit's generated games: quests, Sokoban, Minetown, the Planes, artifacts, shops |
 | `keys_trained` | 1,995 | 17,659,805 | `pufferhack-corpus-trained.tar.gz` (7 MB) | games of a trained agent (champion policy, 1B steps), recorded through PufferLib's NetHack env |
 
@@ -238,7 +238,8 @@ caught, and every rerun reproduced the main run.
   `!status_updates` from stock's options: it compares a `!status_updates` log on the engine against stock with status on. A
   game whose play depends on that option differs there by construction.
   - `m_bare_35_fz` is one: stuck in a bear trap while levitating, then wriggling free. Stock NLE 0.9.0's own two settings
-    play it differently.
+    play it differently. Webs do the same: with status on, the flush after "You disentangle yourself." unblocks levitation
+    before `reset_utrap`, so "You start to float in the air!" never comes.
   - Such games are certified in bind-all mode, where both sides keep the log's options and `obs.bl` is not compared.
   - `known.tsv` lists `m_bare_35_fz`'s default-mode line as D5.
 - **Undefined behaviour in stock.** Where stock reads freed or uninitialised memory, its game can depend on its own heap
@@ -331,8 +332,12 @@ used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100
   checks them. That covers code the corpora cannot reach, such as `ph_start`'s configuration, the private directory, and
   the checkpoint comparison. Of the 568 API-layer mutants that no corpus game caught:
   - the programs caught 108;
-  - with `config.c` and `make test`'s leftover-directory and data-directory checks added, they caught 145;
+  - with `config.c`, `ckpt_diff`'s report checks and `make test`'s leftover-directory and data-directory checks added,
+    they caught 148;
   - `ph_start` went from 8 of 30 to 24.
+
+  Each mutant's programs run in a directory of their own. A file left there that the programs do not write counts as a
+  catch: 4 mutants write garbage-named files.
 
 **Wizard-mode scenarios** (`tools/scenario.py LIBDIR OUTDIR [--games N] [--only NAME,...] [--seed N]`).
 - **How a scenario works:** each is a short script over the public C API (ctypes, standard library only). It sets a game up
@@ -348,7 +353,7 @@ used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100
 - **Bindings:** a scenario can leave `inv_strs` unbound, as the trainer does (`fumbling` does), and then finds items by
   their inventory letters. That reaches the export path that skips doname's names, and its replay of stock's twelve name
   buffers (`rl_replay_export_ring`).
-- **Results:** their 820 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
+- **Results:** their 826 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
   few sites. The remaining unreached code is a long tail of single branches, one scenario at a time.
 - **Bones:** games that save bones are kept out of the corpora. Saving bones releases the level, and stock leaves the
   released level's cells pointing at the freed objects. Its post-mortem state digest then reads freed memory (`o=2568771744`).
@@ -356,7 +361,10 @@ used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100
 
 **Fuzzer:** about 2M games in all, from fresh starts, recorded games and starts directed at unreached code. They kept 250
 games that reach new code. All play identically on stock, apart from the known difference D4. Every crash or panic among
-them (about 125) is a panic stock has too, at the same key.
+them (about 125) is a panic stock has too, at the same key. A further 56,000 fresh games (`phfuzz --all`, 20 rounds of
+2,800) were certified in default, bind-all, checkpoint and trainer-fill modes. Every game is identical, apart from:
+- 8 stock aborts the engine matches at the same key, 2 of them wizard mode's "Dump core?" after `#quit`;
+- 2 games of the web case of D5, in the modes that turn stock's status on (all but bind-all).
 
 ## The check build
 

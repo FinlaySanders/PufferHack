@@ -125,7 +125,7 @@ class Game:
 
     def letter(self, *words):
         for c, s in self.inv():
-            if all(w in s for w in words):
+            if all(w.lower() in s.lower() for w in words):  # the Bell of Opening
                 return c
         return None
 
@@ -607,7 +607,8 @@ def polypile(g, r):
             '3 gray stones', 'tin of spinach', 'egg', 'magic marker', 'ruby', '5 worthless pieces of glass', 'flint stone',
             'candle', 'iron chain', 'credit card', 'crystal ball', 'unicorn horn', 'blindfold', 'saddle', 'leash', 'heavy iron ball',
             'cursed bag of holding', 'chest', 'tin opener', 'lump of royal jelly', 'cream pie', 'dwarvish mithril-coat',
-            'Grayswandir', 'Orb of Detection', 'amulet of change', 'ring of polymorph', 'wand of wishing', 'magic lamp']
+            'Grayswandir', 'Orb of Detection', 'amulet of change', 'ring of polymorph', 'wand of wishing', 'magic lamp',
+            'crocodile corpse', 'poisoned orcish arrow', 'lizard corpse']
     for w in r.sample(pile, r.randint(5, 14)):
         g.wish(w)
         g.use('d', w.split()[-1].rstrip('s'))
@@ -623,15 +624,15 @@ def charging2(g, r):
              'drum of earthquake', 'wand of wishing', 'wand of digging', 'wand of create monster', 'ring of protection',
              'ring of gain strength', 'ring of adornment', 'ring of increase accuracy', 'magic marker', 'wand of opening',
              'wand of secret door detection', 'wand of enlightenment', 'cursed wand of striking', 'blessed horn of plenty']
-    for w in r.sample(items, r.randint(3, 7)):
+    held = r.sample(items, r.randint(3, 7))
+    for w in held:
         g.wish(w)
     for _ in range(r.randint(2, 6)):
         g.wish(f'{r.choice(["blessed", "uncursed", "cursed"])} scroll of charging')
         if r.random() < 0.2:
             g.wish('cursed potion of confusion')
             g.use('q', 'potion', 'confusion')
-        target = r.choice([('ball',), ('bag',), ('horn',), ('flute',), ('bell',), ('camera',), ('kit',), ('lamp',), ('lantern',),
-                           ('grease',), ('harp',), ('drum',), ('wand',), ('ring',), ('marker',)])
+        target = tuple(w for w in r.choice(held).split() if w not in ('blessed', 'cursed'))  # one of the items wished for
         g.use('r', 'scroll', 'charging', then=[target])
 
 

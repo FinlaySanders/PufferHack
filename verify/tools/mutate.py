@@ -430,11 +430,12 @@ def compiled(tree):
     print(f'{len(ids)} mutant sites compiled, in {len(files)} files')
 
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TESTS = [  # tests/ programs over the public API, as the Makefile's test target runs them (rndargs compiles rnd.c itself: not here)
     ('smoke', ['-Wall'], lambda d: [f'{d}/dat', f'{d}/nhrc']),
     ('badoptions', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack', f'{d}/badrc']),
     ('teardown', ['-Wno-format-truncation', '-Isrc/third_party/fcontext/include', '-Iverify/src'],
-     lambda d: [f'{d}/dat', d, 'tests/teardown.keys']),
+     lambda d: [f'{d}/dat', d, os.path.join(ROOT, 'tests/teardown.keys')]),
     ('caches', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack', f'{d}/hackB', d]),
     ('latebind', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack']),
     ('ckptopts', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack']),
@@ -447,14 +448,15 @@ TESTS = [  # tests/ programs over the public API, as the Makefile's test target 
 
 def tests(a):
     """mutate.py tests TREE OUT --only IDS|@FILE [--jobs N]: the tests/ programs against each mutant of the schemata build
-    (PH_MUT=k), each in a fresh copy of the game data; a mutant is killed when any program fails or runs over 30 s.
+    (PH_MUT=k), each in a fresh copy of the game data; a mutant is killed when any program fails, runs over 30 s or leaves a
+    file its programs do not write in its working directory.
     Writes OUT/tests.tsv"""
     import argparse, concurrent.futures as cf, tempfile
     ap = argparse.ArgumentParser(prog='mutate.py tests')
     ap.add_argument('tree'), ap.add_argument('out'), ap.add_argument('--only', required=True)
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     o = ap.parse_args(a)
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    root = ROOT
     lib = os.path.join(os.path.abspath(o.tree), 'build')
     os.makedirs(o.out, exist_ok=True)
     bins = os.path.join(os.path.abspath(o.out), 'bin')
@@ -472,6 +474,7 @@ def tests(a):
                     for f in sorted(fs)]
         return sorted(out)
     dat0 = listing(os.path.join(lib, 'dat'))
+    expect = {'dat', 'hack', 'hackB', 'cfg', 'nhrc', 'badrc', 'rc_wiz', 'rc_plain', 'rc_swap'}  # what the programs write in D
     def one(k):
         with tempfile.TemporaryDirectory(dir='/dev/shm') as d:
             for sub in ('dat', 'hack', 'hackB'):
@@ -480,8 +483,8 @@ def tests(a):
             open(os.path.join(d, 'nhrc'), 'w').write(rc_ok), open(os.path.join(d, 'badrc'), 'w').write(rc_bad)
             env = dict(os.environ, PH_MUT=str(k), TMPDIR=d)
             for name, _, args in TESTS:
-                try:
-                    r = subprocess.run([os.path.join(bins, name)] + args(d), cwd=root, env=env, capture_output=True, timeout=30)
+                try:  # run in D: a mutant that writes a file relative to its working directory leaves it there
+                    r = subprocess.run([os.path.join(bins, name)] + args(d), cwd=d, env=env, capture_output=True, timeout=30)
                 except subprocess.TimeoutExpired:
                     return k, f'killed:{name}:timeout'
                 if r.returncode != 0:
@@ -491,6 +494,8 @@ def tests(a):
                     return k, 'killed:smoke:datadir'
                 if any(e.startswith('pufferhack-') for e in os.listdir(d)):
                     return k, f'killed:{name}:leftover'
+                if set(os.listdir(d)) - expect:
+                    return k, f'killed:{name}:stray'
         return k, 'survived'
     with open(os.path.join(o.out, 'tests.tsv'), 'w') as f, cf.ThreadPoolExecutor(o.jobs) as ex:
         res = list(ex.map(one, ids))
