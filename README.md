@@ -1,8 +1,9 @@
 # PufferHack
 
-PufferHack is NetHack 3.6.6 for reinforcement learning, built for [PufferLib](https://github.com/PufferAI/PufferLib). It
-plays the same game as stock [NLE](https://github.com/NetHack-LE/nle) 0.9.0 for the same seeds and keys, runs many games
-per process, and steps about 12x faster than NLE as it ships (7x faster than stock run one process per game).
+PufferHack is NetHack for reinforcement learning, built for [PufferLib](https://github.com/PufferAI/PufferLib). Each game
+plays NetHack 3.6.6 or, with `version = 367`, NetHack 3.6.7: the same game as stock [NLE](https://github.com/NetHack-LE/nle)
+0.9.0 or NLE 1.3.0 for the same seeds and keys. It runs many games per process, and steps about 12x faster than NLE as it
+ships (7x faster than stock run one process per game).
 
 `make` builds `build/libpufferhack.so` and the game data with nothing but gcc and make, and `make test` runs the tests. The C
 API is `include/pufferhack.h`, with a complete example in `tests/smoke.c`. PufferLib's NetHack environment builds and links

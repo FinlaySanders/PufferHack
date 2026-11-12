@@ -1,6 +1,6 @@
 /* each ph_config field through the public API: the seeds (and ph_get_seed), the options string against the same options in a
    file, var_dir with and without the game logs, the private directory a game without var_dir gets and loses at ph_end, the
-   wizard-mode wizkit (its item list), spawn_monsters, underfoot_glyphs and the seeded clock */
+   wizard-mode wizkit (its item list), spawn_monsters, underfoot_glyphs, the seeded clock and the version */
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -231,7 +231,23 @@ int main(int argc, char **argv)
         CHECK(full && other, "the clock seed never changed the moon (%d full, %d not)", full, other);
     }
 
+    /* version: the game plays the NetHack asked for (the v command names it); another value is refused */
+    {
+        static const char *const want[2] = { "Version 3.6.6-0 post-release", "Version 3.6.7 - last build" };
+        for (int v = 0; v < 2; v++) {
+            d = c, d.version = v ? 367 : 366;
+            ph_game *g = start(&d);
+            g = keys(g, "\033", 3);
+            g = raw(g, "v");
+            CHECK(strstr((const char *) msg, want[v]) != NULL, "version %d: the v command says \"%s\"", d.version, (char *) msg);
+            ph_end(g);
+        }
+        d = c, d.version = 365;
+        CHECK(start(&d) == NULL, "version 365 was not refused");
+    }
+
     if (!fails)
-        printf("ok: seeds, options file, var_dir and logs, private directory, wizkit, spawn_monsters, underfoot_glyphs, clock\n");
+        printf("ok: seeds, options file, var_dir and logs, private directory, wizkit, spawn_monsters, underfoot_glyphs, clock,"
+               " version\n");
     return fails != 0;
 }

@@ -38,6 +38,8 @@ ph_keylog_open(const char *path, const nle_settings *s, const nle_obs *o)
     for (int i = 0; i < 19; i++)
         fputc(b[i] ? '1' : '0', f);
     fprintf(f, "\nG %s\n", s->true_glyphs ? "1" : "-");
+    if (s->version == 367)
+        fputs("V 367\n", f); /* NetHack 3.6.7 (no V line: 3.6.6) */
     FILE *r;
     if (s->options[0] == '@' && (r = fopen(s->options + 1, "r"))) {
         fputs("O @rc\n", f);

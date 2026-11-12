@@ -188,7 +188,11 @@ int phs_text(const struct phs_in *in, FILE *f)
    value read anew) when a field the line shows changed since the last round, on a full redraw (botlx) or on the game's first
    round; timebot() flushes with the time; a fill refreshes x, y and the time unless the hero is between levels. Carrying
    capacity is read without weight_cap()'s float_vs_flight() refresh, which only the status line would run (README, D5). */
-#include "nleobs.h"
+#if __has_include("nleobs.h")
+#include "nleobs.h" /* NLE 0.9.0 */
+#else
+#include "nletypes.h" /* NLE 1.x */
+#endif
 struct sr_line {
     char title[80], lev[80];
     long v[24];

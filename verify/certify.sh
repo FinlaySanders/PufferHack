@@ -5,6 +5,7 @@
 #            [--ckpt N] [--probes] [--partial] (engine side: a checkpoint transplant every N keys, every probe after every key,
 #            the trainer's partial fills with nle_obs_refresh after every key)
 #            [--status-ref] (bind-all: blstats compared with the adapter's status-line reference instead of skipped)
+#            [--version 366|367] (367: the engine plays NetHack 3.6.7, against NLE 1.3.0: stock/build.sh 367, make -C verify stock367)
 #            [--stock-digest SO] [--refs FILE] [--known FILE] [--aborts FILE] (pin files other than this checkout's are noted)
 # The digest-first stock differential (README.md): every game of SPEC on the engine library (LIBDIR/libpufferhack.so, which exports
 # ph_digest; game data LIBDIR/dat) and on untouched stock NLE 0.9.0 (stock/build.sh's reference), one process per core on each
@@ -19,12 +20,13 @@
 # main run, and every negative control caught (--controls N, default 3: N faults planted in the comparison and N real state faults
 # poked into the live engine game, in 2N identical games; fewer identical games voids the run). --controls 0: UNCONTROLLED, exit 4.
 # A run that would pass with --refs, --known, --aborts other than this checkout's, or --ref-any, reports UNPINNED, exit 5.
-# SPEC: ci (13 corpora, 11,372 games), ci+excluded (+ keys_excluded, 11,380), NAME[,NAME...] (corpora of corpora/regress.tsv and
+# SPEC: ci (13 corpora, 11,408 games), ci+excluded (+ keys_excluded, 11,416), NAME[,NAME...] (corpora of corpora/regress.tsv and
 # of the fetched manifests in CORPORA_DATA, default corpora/data), a manifest (corpus, log relative to the manifest, sha256, keys),
 # a NAME.manifest.tsv table (logs in its directory's NAME/), or a list file (one key log per line).
 # quick: the regression corpus and ci+excluded in default and bind-all modes, plus the special-mode regression tests (pinned
-# /dev/urandom, options NetHack rejects, nle_set_seed mid-game, the seeding API); full adds keys_reach, keys_reach_r1 and
-# keys_trained. Each run goes to OUT/NAME; OUT/summary.txt has one line per run and the tier's result.
+# /dev/urandom, options NetHack rejects, nle_set_seed mid-game, the seeding API), and the engine playing NetHack 3.6.7 against
+# NLE 1.3.0 (--version 367) on regress and ci+excluded; full adds keys_reach, keys_reach_r1 and keys_trained, in both
+# versions. Each run goes to OUT/NAME; OUT/summary.txt has one line per run and the tier's result.
 set -o pipefail
 V=$(cd "$(dirname "$0")" && pwd); BIN=$V/build; CD=${CORPORA_DATA:-$V/corpora/data}
 
@@ -35,8 +37,8 @@ if [ "$1" = quick ] || [ "$1" = full ]; then
   while [ $# -gt 0 ]; do case $1 in
     --out) OUT=$2; shift 2;; --jobs) PASS_ON+=(--jobs "$2"); shift 2;; --ref-any) PASS_ON+=(--ref-any); shift;;
     *) echo "certify.sh $TIER: unknown argument $1" >&2; exit 2;; esac; done
-  for f in phv phv_pre phv_seed urandom_fixed.so seedapi phd_stock.so; do
-    [ -e "$BIN/$f" ] || { echo "certify.sh: $BIN/$f missing (make -C verify; make -C verify stock)" >&2; exit 2; }; done
+  for f in phv phv_pre phv_seed urandom_fixed.so seedapi phd_stock.so phd_stock367.so; do
+    [ -e "$BIN/$f" ] || { echo "certify.sh: $BIN/$f missing (make -C verify; make -C verify stock stock367)" >&2; exit 2; }; done
   for m in ci $([ $TIER = full ] && echo reach trained); do
     [ -s "$CD/$m.tsv" ] || { echo "certify.sh: corpus $m not in $CD (verify/corpora/fetch.sh $m)" >&2; exit 2; }; done
   OUT=${OUT:-$V/runs/${TIER}_$(date -u +%m%d_%H%M%S)}; mkdir -p "$OUT"; : > "$OUT/summary.txt"
@@ -56,9 +58,15 @@ if [ "$1" = quick ] || [ "$1" = full ]; then
         "badoptions|UNCONTROLLED|--corpus regress_pre --phv phv_pre --fork-jobs 1 --fresh 0 --controls 0"
         "badoptions_bindall|UNCONTROLLED|--corpus regress_pre --phv phv_pre --fork-jobs 1 --fresh 0 --controls 0 --bind-all"
         "setseed|PASS|tools/setseed.sh"
-        "seedapi|PASS|tools/seedapi.sh")
+        "seedapi|PASS|tools/seedapi.sh"
+        "regress367|PASS|--corpus regress --fork-jobs 1 --version 367"
+        "ci367|PASS|--corpus ci+excluded --version 367"
+        "ci367_bindall|PASS|--corpus ci+excluded --bind-all --status-ref --version 367"
+        "ci367_ckpt|PASS|--corpus ci+excluded --ckpt 97 --probes --version 367"
+        "ci367_partial|PASS|--corpus ci+excluded --partial --version 367")
   [ $TIER = full ] && RUNS+=("reach|PASS|--corpus keys_reach,keys_reach_r1" "reach_bindall|PASS|--corpus keys_reach,keys_reach_r1 --bind-all"
-                             "trained|PASS|--corpus keys_trained")
+                             "trained|PASS|--corpus keys_trained" "reach367|PASS|--corpus keys_reach,keys_reach_r1 --version 367"
+                             "trained367|PASS|--corpus keys_trained --version 367")
   for R in "${RUNS[@]}"; do
     N=${R%%|*}; R=${R#*|}; WANT=${R%%|*}; A=${R#*|}; rm -rf "$OUT/$N"
     case $A in
@@ -77,7 +85,7 @@ fi
 
 SPEC=; LIB=; DAT=; REF=$V/stock/build/ref/libnethack.so; SDAT=$V/stock/build/ref/nethackdir; SDIG=$BIN/phd_stock.so; MODE=default
 JOBS=$(nproc); FJ=; OUT=; CONTROLS=3; HASH=1; KEEP=; CAP=500; FRESH=0.005; REFS=$V/refs.toml; ABORTS=$V/stock/aborts.tsv
-KNOWN=$V/known.tsv; PHV=phv; REFANY=0; URAND=0; ENGX=; SREF=0
+KNOWN=$V/known.tsv; PHV=phv; REFANY=0; URAND=0; ENGX=; SREF=0; NHV=366
 while [ $# -gt 0 ]; do case $1 in
   --corpus) SPEC=$2; shift 2;; --ref) REF=$2; shift 2;; --lib) LIB=$2; shift 2;; --dat) DAT=$2; shift 2;;
   --stock-dat) SDAT=$2; shift 2;; --stock-digest) SDIG=$2; shift 2;; --bind-all) MODE=bind-all; shift;;
@@ -87,8 +95,15 @@ while [ $# -gt 0 ]; do case $1 in
   --no-hash) HASH=0; shift;; --keep) KEEP=--keep; shift;;
   --ckpt) ENGX="$ENGX --ckpt $2"; shift 2;; --probes) ENGX="$ENGX --probes"; shift;; --partial) ENGX="$ENGX --partial"; shift;;
   --status-ref) SREF=1; shift;;
+  --version) NHV=$2; shift 2;;
   *) echo "certify.sh: unknown argument $1" >&2; exit 2;; esac; done
 [ -n "$SPEC" ] && [ -n "$LIB" ] || { echo "usage: certify.sh --corpus SPEC --lib LIBDIR ... | certify.sh quick|full LIBDIR (see the header)" >&2; exit 2; }
+# --version 367: the engine plays NetHack 3.6.7 and the reference is NLE 1.3.0 (stock/build.sh 367, [stock367]), unless given
+case $NHV in 366) SSEC=stock;; 367) SSEC=stock367; ENGX="$ENGX --version 367"
+  [ "$REF" = "$V/stock/build/ref/libnethack.so" ] && REF=$V/stock/build367/ref/libnethack.so
+  [ "$SDAT" = "$V/stock/build/ref/nethackdir" ] && SDAT=$V/stock/build367/ref/nethackdir
+  [ "$SDIG" = "$BIN/phd_stock.so" ] && SDIG=$BIN/phd_stock367.so;;
+  *) echo "certify.sh: --version 366 or 367" >&2; exit 2;; esac
 [ -n "${PHV_FAULT+x}${PHV_POKE+x}" ] && { echo "certify.sh: PHV_FAULT / PHV_POKE are set in the environment; controls are planted by this script only" >&2; exit 2; }
 LIB=$(cd "$LIB" && pwd) || exit 2; DAT=$(realpath -m "${DAT:-$LIB/dat}"); REF=$(realpath -m "$REF"); SDAT=$(realpath -m "$SDAT"); SDIG=$(realpath -m "$SDIG"); P=$BIN/$PHV
 for f in "$P" "$SDIG" "$REF" "$LIB/libpufferhack.so"; do
@@ -166,7 +181,7 @@ sha() { sha256sum < "$1" | cut -c1-16; }
 pin() { awk -v s="[$1]" -v k="$2" '/^\[/ {sec = ($0 == s)} sec && $1 == k {sub(/^[^=]*= */, ""); gsub(/"/, ""); print; exit}' "$REFS"; }
 IDS=$("$P" id --lib "$LIB" --ref "$REF" --stock-digest "$SDIG")
 FID=$(echo "$IDS" | awk '$1 == "fork" {print $2}'); SID=$(echo "$IDS" | awk '$1 == "stock" {print $2}'); AID=$(echo "$IDS" | awk '$1 == "adapter" {print $2}')
-PID=$(pin digest id); PAID=$(pin digest adapter_id); PREF=$(pin stock library_sha256); RSHA=$(sha256sum < "$REF" | cut -d' ' -f1)
+PID=$(pin digest id); PAID=$(pin digest adapter_id); PREF=$(pin $SSEC library_sha256); RSHA=$(sha256sum < "$REF" | cut -d' ' -f1)
 ENVL=$(env | grep -E '^(NH_|NLE_|PHV_|LD_PRELOAD|LD_LIBRARY_PATH|MALLOC_|GLIBC_TUNABLES)' | sort | tr '\n' ' ')
 say "engine  $LIB/libpufferhack.so $(sha $LIB/libpufferhack.so)$([ -s $LIB/SOURCE ] && echo " source $(cut -c1-12 $LIB/SOURCE)"), data $DAT"
 say "stock   $REF ${RSHA:0:16}$([ "$RSHA" = "$PREF" ] && echo ' (the pinned reference)' || echo " (NOT the pinned reference ${PREF:0:16})"), data $SDAT"

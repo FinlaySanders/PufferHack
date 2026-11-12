@@ -636,7 +636,37 @@ def charging2(g, r):
         g.use('r', 'scroll', 'charging', then=[target])
 
 
-SCENARIOS.update({'writing': writing, 'polypile': polypile, 'charging2': charging2})
+def longnames(g, r):
+    """names of 50-90 characters for carried objects (C i) and their types (C o), then the inventory and the discoveries:
+    NetHack 3.6.7's cut at 62 characters and the bounded name formatting (xcalled, xprname, the discoveries list)"""
+    kinds = [('potion of healing', 'potion'), ('scroll of light', 'scroll'), ('ring of adornment', 'ring'),
+             ('wand of light', 'wand'), ('amulet of ESP', 'amulet'), ('spellbook of sleep', 'spellbook'),
+             ('2 potions of sickness', 'potion'), ('scroll of identify', 'scroll')]
+    held = r.sample(kinds, r.randint(2, 5))
+    for w, _ in held:  # no ^I ^I: a type can be called only while it is not identified
+        g.dismiss()
+        g.key(23)
+        g.text(w)
+        g.answer_rest()
+    for _ in range(r.randint(2, 6)):
+        name = ' '.join(''.join(r.choice('abcdefghijklmnopqrstuvwxyz') for _ in range(r.randint(3, 9)))
+                        for _ in range(12))[:r.randint(50, 90)]
+        word = r.choice(held)[1]
+        g.dismiss()
+        g.key('C')
+        g.key(r.choice('oio'))
+        l = g.letter(word)
+        g.key(l if l else 27)
+        g.text(name)
+        g.answer_rest()
+    for k in 'i\\':
+        g.dismiss()
+        g.key(k)
+        g.dismiss()
+        g.key(27)
+
+
+SCENARIOS.update({'writing': writing, 'polypile': polypile, 'charging2': charging2, 'longnames': longnames})
 
 
 def main():

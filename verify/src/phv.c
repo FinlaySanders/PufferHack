@@ -82,6 +82,7 @@ static struct {
     int jobs, fjobs, timeout, keep, no_emu, bindall, rerun_cap;
     int ckpt, probes;               /* engine side: --ckpt N transplants a checkpoint every N keys, --probes calls every probe */
     int partial;                    /* engine side: --partial fills as the trainer does (partial fills, then nle_obs_refresh) */
+    int version;                    /* engine side: --version 366|367 plays that NetHack (default: the log's V line, else 3.6.6) */
     int status_ref, status_check;   /* stock side: --status-ref shows the adapter's status-line reference in blstats (the log's own
                                        options kept); --status-check compares that reference with stock's own blstats */
     int every;                      /* phv mutant --every N: the state line every N keys and at the end, else the digest line
@@ -515,6 +516,7 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
     s.time_seed = K.time_seed;
     s.time_seed_is_set = K.time_set;
     s.true_glyphs = strcmp(K.trueg, "-") != 0; /* logs record the trainer's NLE_TRUE_GLYPHS, now a setting */
+    s.version = (O.version ? O.version : K.version) == 367 ? 367 : 0;
     const char *b = K.bind;
     int A = O.bindall;
 #define ON(i) (b[i] == '1')
@@ -634,6 +636,22 @@ typedef struct {
     unsigned long seeds[2];
     char reseed;
 } sseed_t;
+typedef struct {
+    char hackdir[4096], scoreprefix[4096], options[32768], wizkit[4096];
+    int spawn_monsters;
+    char ttyrecname[4096];
+    struct {
+        unsigned long seeds[2];
+        char reseed;
+        _Bool use_init_seeds;
+        unsigned long lgen_seed;
+        _Bool use_lgen_seed;
+    } initial_seeds;
+    _Bool fix_moon_phase; /* left off: the clock is this driver's (fake_time, fake_localtime), as for 0.9.0 */
+    unsigned long time_seed;
+    _Bool time_seed_is_set;
+} sset1x_t; /* stock 1.x nle_settings (NLE 1.3.0: NetHack 3.6.7) */
+static int s_api1x; /* the stock library is NLE 1.x: nle_start(obs, ttyrec, settings), seeds in the settings */
 struct phs_in {
     const void *rng[2];
     void *st[7];
@@ -796,6 +814,7 @@ static int stock_load(void)
         return -1;
     }
     s_start = dlsym(g_dl, "nle_start");
+    s_api1x = dlsym(g_dl, "nle_init_lgen_rng") != NULL;
     s_step = dlsym(g_dl, "nle_step");
     s_end = dlsym(g_dl, "nle_end");
     struct link_map *lm = NULL;
@@ -894,6 +913,15 @@ static int stock_game(const char *log, struct rec *r, int pkfd, long text_at, FI
         snprintf(s.options, sizeof s.options, "%s", K.options);
     s.spawn_monsters = K.spawn;
     sseed_t sd = { { K.seed[0], K.seed[1] }, (char) K.reseed };
+    static sset1x_t s1;
+    if (s_api1x) {
+        memset(&s1, 0, sizeof s1);
+        memcpy(s1.hackdir, s.hackdir, sizeof s1.hackdir), memcpy(s1.options, s.options, sizeof s1.options);
+        s1.spawn_monsters = s.spawn_monsters;
+        s1.initial_seeds.seeds[0] = K.seed[0], s1.initial_seeds.seeds[1] = K.seed[1];
+        s1.initial_seeds.reseed = (char) K.reseed, s1.initial_seeds.use_init_seeds = 1;
+        s1.initial_seeds.lgen_seed = K.lgen, s1.initial_seeds.use_lgen_seed = K.use_lgen != 0;
+    }
     const char *b = K.bind;
     int A = O.bindall;
 #define ON(i) (b[i] == '1' || A)
@@ -934,7 +962,7 @@ static int stock_game(const char *log, struct rec *r, int pkfd, long text_at, FI
     struct pk pk;
     if (s_sreset)
         s_sreset();
-    void *c = s_start(&o, NULL, &sd, &s);
+    void *c = s_api1x ? ((void *(*) (sobs_t *, FILE *, sset1x_t *)) s_start)(&o, NULL, &s1) : s_start(&o, NULL, &sd, &s);
     sr_apply(log, -1, &o);
     in.done = o.done, in.in_normal_game = o.in_normal_game;
     uint64_t a = __rdtsc();
@@ -2241,6 +2269,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--partial")) O.partial = 1;
         else if (!strcmp(a, "--every")) O.every = atoi(ARG());
         else if (!strcmp(a, "--status-ref")) O.status_ref = 1;
+        else if (!strcmp(a, "--version")) O.version = atoi(ARG());
         else if (!strcmp(a, "--status-check")) O.status_check = 1;
         else if (!strcmp(a, "--ignore")) O.ignore = ARG();
         else if (!strcmp(a, "--rerun-cap")) O.rerun_cap = atoi(ARG());

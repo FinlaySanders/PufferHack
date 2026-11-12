@@ -1168,7 +1168,7 @@ doengrave()
     /* Chop engraving down to size if necessary */
     if (len > maxelen) {
         for (sp = ebuf; maxelen && *sp; sp++)
-            if (*sp == ' ')
+            if (nh_v367() ? *sp != ' ' : *sp == ' ') /* 3.6.7 counts the letters, 3.6.6 the spaces */
                 maxelen--;
         if (!maxelen && *sp) {
             *sp = '\0';

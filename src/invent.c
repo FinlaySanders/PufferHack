@@ -2603,20 +2603,30 @@ long quan;       /* if non-0, print this quantity, not obj->quan */
      *  >  Then the object is contained and doesn't have an inventory letter.
      */
     if (cost != 0 || let == '*') {
-        /* fast-nle: sequence rng draws (arg eval order unspecified) */
-        const char *currnm = currency(cost);
-        const char *objnm = txt ? txt : doname(obj);
+        const char *currnm, *objnm;
+        char suffix[80];
+        int txtlen, sfxlen;
 
-        /* if dot is true, we're doing Iu, otherwise Ix */
-        Sprintf(li,
-                iflags.menu_tab_sep ? "%c - %s\t%6ld %s"
-                                    : "%c - %-45s %6ld %s",
-                (dot && use_invlet ? obj->invlet : let), objnm, cost, currnm);
+        if (nh_v367()) /* 3.6.7 names the object first */
+            objnm = txt ? txt : doname(obj), currnm = currency(cost);
+        else /* fast-nle: sequence rng draws (arg eval order unspecified) */
+            currnm = currency(cost), objnm = txt ? txt : doname(obj);
+        /* if dot is true, we're doing Iu, otherwise Ix; the name is cut to fit BUFSZ (3.6.7), as 3.6.6 overran it */
+        Sprintf(suffix, "%c%6ld %.50s", iflags.menu_tab_sep ? '\t' : ' ', cost, currnm);
+        sfxlen = (int) strlen(suffix), txtlen = (int) strlen(objnm);
+        if (!iflags.menu_tab_sep && txtlen < 45)
+            txtlen = 45;
+        if (txtlen > BUFSZ - 1 - (4 + sfxlen))
+            txtlen = BUFSZ - 1 - (4 + sfxlen);
+        Sprintf(li, iflags.menu_tab_sep ? "%c - %.*s%s" : "%c - %-45.*s%s", (dot && use_invlet ? obj->invlet : let), txtlen,
+                objnm, suffix);
     } else {
-        /* ordinary inventory display or pickup message; Sprintf "%c - %s%s" */
+        /* ordinary inventory display or pickup message; Sprintf "%c - %.*s%s", the name cut to fit BUFSZ (3.6.7) */
         const char *nm = txt ? txt : doname(obj);
         size_t n = strlen(nm);
 
+        if (n > BUFSZ - 1 - 4 - (size_t) dot)
+            n = BUFSZ - 1 - 4 - (size_t) dot;
         li[0] = use_invlet ? obj->invlet : let;
         li[1] = ' ', li[2] = '-', li[3] = ' ';
         memcpy(li + 4, nm, n);

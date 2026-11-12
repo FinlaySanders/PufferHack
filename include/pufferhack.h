@@ -99,6 +99,7 @@ typedef struct ph_config {
     int underfoot_glyphs;       /* the hero's map cell shows the top object underneath */
     int true_glyphs;            /* identified object types show their true glyphs on the map */
     int skip_gamelogs;          /* no logfile or xlogfile appends */
+    int version;                /* the NetHack played: 0 or 366, NetHack 3.6.6 (NLE 0.9.0); 367, NetHack 3.6.7 (NLE 1.3.0) */
 } ph_config;
 
 void ph_config_default(ph_config *cfg); /* everything a game needs; then set what you want to change */

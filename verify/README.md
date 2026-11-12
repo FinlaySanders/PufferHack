@@ -73,6 +73,33 @@ stock itself.
 `stock/aborts.tsv` lists the games on which the reference itself panics or crashes. A game on that list must end the same way
 on the engine: equal on every line stock wrote before it aborted.
 
+**NetHack 3.6.7.** A game started with `version = 367` (`ph_config`, `nle_settings`) plays NetHack 3.6.7 as NLE 1.3.0 does.
+`stock/build.sh 367` (or `make -C verify stock367`) builds that reference from `refs.toml` `[stock367]`: NLE 1.3.0's sdist,
+the same attknum line, compiler, prefix and build stamp, and the commits NLE 1.3.0's CMake fetches (deboost.context and
+bzip2 are compiled in; pybind11 is only configured), cloned at their pinned commits or taken from `$STOCK_DEPS/NAME`. It
+installs to `stock/build367/ref/`, and `phd_stock367.so` is the same adapter compiled against its headers. `certify.sh
+--version 367` certifies against it; `phv` recognises NLE 1.x's `nle_start` by its `nle_init_lgen_rng` export.
+- **What differs from 3.6.6:**
+  - an edged weapon or a marker engraves only as many letters as its limit (3.6.6 counted spaces);
+  - a two-handed weapon welds to a monster's "hands";
+  - the inventory shows a slack leash at once;
+  - a priest's protection line reads "Thou hast been rewarded for thy devotion.";
+  - names the player types are cut to 62 characters;
+  - NLE 1.3.0 stops a launched boulder at the map's edge;
+  - the version strings, the copyright year and the `hh`, `history` and `options` texts (`dat/hh367`, `dat/history367`,
+    `options367`, chosen by the version).
+- **In both versions:** NetHack 3.6.7's bounded name formatting (`xcalled`, `an`, `the`, `xprname`, the discoveries list,
+  `append_str`) and NLE 1.2.0's window-teardown guard. They print what 3.6.6 printed unless a string nears `BUFSZ`, where 3.6.6
+  overran its buffer. The `rn2`/`rnd`/`rnl`/`d` argument checks of NLE 0.9.0 stay in 3.6.7 games too: NLE 1.3.0, a released
+  build, compiles them out, so a bad argument there divides by zero.
+- **Checked:** with the engine at 3.6.6, 603 of the 11,416 `ci+excluded` games differ from NLE 1.3.0; at 3.6.7 all are
+  identical in default, bind-all (with the status reference), checkpoint-and-probe and partial-fill modes, the 6 stock aborts
+  included. The quick tier runs these modes; the full tier adds the reach and trained-policy corpora at 3.6.7 (25/25).
+- **Speed:** a 3.6.7 game steps as fast as a 3.6.6 one (8 loaded P-cores, trainer fills: young 1.006, mature 1.001), and
+  3.6.6 games are as fast as before the option (young 1.009, mature 0.992).
+- A checkpoint carries its game's version (checkpoint version 18), and a key log written with `ph_keylog.h` records it
+  (`V 367`), so `certify_run.sh` picks the reference.
+
 ## The corpora
 
 | corpus | games | keys | where | what |
@@ -83,8 +110,8 @@ on the engine: equal on every line stock wrote before it aborted.
 | `regress_setseed`, `regress_pre`, `regress_ckpt`, `regress_probe` | 1, 3, 3, 1 | | in the repository | the special modes below |
 | `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | with `keys_fz3` and `keys_wiz` below, the quick tier's `ci`; the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
 | `keys_fz3` | 234 | 493,037 | `pufferhack-corpus-fuzz.tar.gz` (0.3 MB) | `fuzz.sh`'s games: each ran changed code no earlier game ran; part of `ci` |
-| `keys_wiz` | 826 | 258,952 | `pufferhack-corpus-scenarios.tar.gz` (0.2 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, scrolls, polymorph, altars and sacrifice, fountains, Excalibur, holy water, trapdoors, hiders, fumbling, scroll writing, random option sets, engulfing, monsters with items, vision); part of `ci` |
-| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,380 games) is what the quick tier runs |
+| `keys_wiz` | 862 | 279,317 | `pufferhack-corpus-scenarios.tar.gz` (0.2 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, scrolls, polymorph, altars and sacrifice, fountains, Excalibur, holy water, trapdoors, hiders, fumbling, scroll writing, random option sets, engulfing, monsters with items, vision); part of `ci` |
+| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,416 games) is what the quick tier runs |
 | `keys_reach`, `keys_reach_r1` | 3,222 + 2,778 | 10,041,217 | `pufferhack-corpus-reach.tar.gz` (7 MB) | the reach audit's generated games: quests, Sokoban, Minetown, the Planes, artifacts, shops |
 | `keys_trained` | 1,995 | 17,659,805 | `pufferhack-corpus-trained.tar.gz` (7 MB) | games of a trained agent (champion policy, 1B steps), recorded through PufferLib's NetHack env |
 
@@ -379,17 +406,17 @@ used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100
 - **How a scenario works:** each is a short script over the public C API (ctypes, standard library only). It sets a game up
   with wizard-mode wishes, including terrain such as altars, fountains and traps. `^I ^I` identifies everything carried, so
   items can be found by name. It then answers prompts, and a random tail plays on.
-- **Coverage:** the 23 scenarios aim at branches no other game reaches: charging, enchanting, object polymorph, altars and
+- **Coverage:** the 24 scenarios aim at branches no other game reaches: charging, enchanting, object polymorph, altars and
   sacrifice, fountains and Excalibur, holy water, every scroll, trapdoors and holes, hiders zapping upward, eggs,
-  engulfing, monsters with items, vision, objects slipping from a fumbling hero's grasp, and writing scrolls and books
-  with a magic marker.
+  engulfing, monsters with items, vision, objects slipping from a fumbling hero's grasp, writing scrolls and books
+  with a magic marker, and names of 50-90 characters (NetHack 3.6.7 cuts them at 62).
 - **Options:** `options` plays under a random valid option set: boolean toggles, plus pickup types and burden, run mode,
   loot sorting, pile limit, pet type and name, fruit, number pad, paranoid confirmations and menu style. The scenario's
   extra options replace the defaults of the same name, since NetHack stops on a repeated option before the hero exists.
 - **Bindings:** a scenario can leave `inv_strs` unbound, as the trainer does (`fumbling` does), and then finds items by
   their inventory letters. That reaches the export path that skips doname's names, and its replay of stock's twelve name
   buffers (`rl_replay_export_ring`).
-- **Results:** their 826 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
+- **Results:** their 862 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
   few sites. The remaining unreached code is a long tail of single branches, one scenario at a time.
 - **Bones:** games that save bones are kept out of the corpora. Saving bones releases the level, and stock leaves the
   released level's cells pointing at the freed objects. Its post-mortem state digest then reads freed memory (`o=2568771744`).

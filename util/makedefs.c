@@ -1429,6 +1429,12 @@ do_date()
             version_id_string(buf, cbuf));
     Fprintf(ofp, "#define COPYRIGHT_BANNER_C \\\n \"%s\"\n",
             bannerc_string(buf, cbuf));
+    /* PufferHack: the strings NetHack 3.6.7 (released) shows, for games that play it (nle_settings.version 367) */
+    Fprintf(ofp, "#define VERSION_STRING_367 \"%d.%d.7\"\n", VERSION_MAJOR, VERSION_MINOR);
+    Fprintf(ofp, "#define VERSION_ID_367 \\\n \"%s NetHack Version %d.%d.7 - last %s %s.\"\n", PORT_ID,
+            VERSION_MAJOR, VERSION_MINOR, date_via_env ? "revision" : "build", cbuf);
+    Fprintf(ofp, "#define COPYRIGHT_BANNER_C_367 \\\n \"         Version %d.%d.7 %s, %s %s.\"\n", VERSION_MAJOR,
+            VERSION_MINOR, PORT_ID, date_via_env ? "revised" : "built", &cbuf[4]);
     Fprintf(ofp, "\n");
     if (get_gitinfo(githash, gitbranch)) {
         Fprintf(ofp, "#define NETHACK_GIT_SHA \"%s\"\n", githash);

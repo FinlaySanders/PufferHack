@@ -30,7 +30,7 @@ char *
 version_string(buf)
 char *buf;
 {
-    return strcpy(buf, VERSION_STRING);
+    return strcpy(buf, nh_v367() ? VERSION_STRING_367 : VERSION_STRING);
 }
 
 /* fill and return the given buffer with the long nethack version string */
@@ -38,7 +38,7 @@ char *
 getversionstring(buf)
 char *buf;
 {
-    Strcpy(buf, VERSION_ID);
+    Strcpy(buf, nh_v367() ? VERSION_ID_367 : VERSION_ID);
 
 #if defined(RUNTIME_PORT_ID) \
     || defined(NETHACK_GIT_SHA) || defined(NETHACK_GIT_BRANCH)
@@ -116,7 +116,7 @@ doextversion()
         putstr(win, 0, p);
     }
 
-    f = dlb_fopen(OPTIONS_USED, "r");
+    f = dlb_fopen(nh_v367() ? OPTIONS_USED "367" : OPTIONS_USED, "r");
     if (!f) {
         putstr(win, 0, "");
         Sprintf(buf, "[Configuration '%s' not available?]", OPTIONS_USED);
@@ -379,7 +379,7 @@ int indx;
 {
 #ifdef COPYRIGHT_BANNER_A
     if (indx == 1)
-        return COPYRIGHT_BANNER_A;
+        return nh_v367() ? COPYRIGHT_BANNER_A_367 : COPYRIGHT_BANNER_A;
 #endif
 #ifdef COPYRIGHT_BANNER_B
     if (indx == 2)
@@ -387,7 +387,7 @@ int indx;
 #endif
 #ifdef COPYRIGHT_BANNER_C
     if (indx == 3)
-        return COPYRIGHT_BANNER_C;
+        return nh_v367() ? COPYRIGHT_BANNER_C_367 : COPYRIGHT_BANNER_C;
 #endif
 #ifdef COPYRIGHT_BANNER_D
     if (indx == 4)

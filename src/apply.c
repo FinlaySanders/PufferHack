@@ -577,8 +577,11 @@ boolean feedback;
             Your("leash falls slack.");
     }
     for (otmp = invent; otmp; otmp = otmp->nobj)
-        if (otmp->otyp == LEASH && otmp->leashmon == (int) mtmp->m_id)
+        if (otmp->otyp == LEASH && otmp->leashmon == (int) mtmp->m_id) {
             otmp->leashmon = 0, nh_inv_touch(otmp);
+            if (nh_v367()) /* 3.6.7: the inventory shows the slack leash now */
+                update_inventory();
+        }
     mtmp->mleashed = 0;
 }
 

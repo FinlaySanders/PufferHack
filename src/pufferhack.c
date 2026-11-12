@@ -118,7 +118,7 @@ ph_start(ph_obs *obs, const ph_config *cfg)
 
     if (!s)
         return 0;
-    if (cfg->data_dir && copy(s->hackdir, sizeof s->hackdir, cfg->data_dir)
+    if ((cfg->version == 0 || cfg->version == 366 || cfg->version == 367) && cfg->data_dir && copy(s->hackdir, sizeof s->hackdir, cfg->data_dir)
         && (!cfg->wizkit || copy(s->wizkit, sizeof s->wizkit, cfg->wizkit))
         && (cfg->var_dir ? copy(s->vardir, sizeof s->vardir, cfg->var_dir)
                          : (s->vardir_owned = make_vardir(s->vardir, sizeof s->vardir)))
@@ -135,6 +135,7 @@ ph_start(ph_obs *obs, const ph_config *cfg)
         s->underfoot_glyphs = cfg->underfoot_glyphs;
         s->true_glyphs = cfg->true_glyphs != 0;
         s->skip_gamelogs = cfg->skip_gamelogs != 0;
+        s->version = cfg->version == 367 ? 367 : 0;
         g = nle_start((nle_obs *) obs, NULL, s);
     }
     if (!g && s->vardir_owned)

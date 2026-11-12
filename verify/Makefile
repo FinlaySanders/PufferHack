@@ -12,6 +12,8 @@ ROOT := $(abspath ..)
 B = build
 S = stock/build
 SRC = $(S)/src/nle-0.9.0
+S7 = stock/build367
+SRC7 = $(S7)/src/nle-1.3.0
 OPT = -O2 -g -march=x86-64-v3
 INC = -I$(ROOT)/include -I$(ROOT)/src/third_party/fcontext/include -Isrc
 # the defines both engines are built with (the engine adds the pool and TLS model, NLE 0.9.0 seeding and tiles)
@@ -19,9 +21,10 @@ NHDEFS = -DDEFAULT_WINDOW_SYS='"rl"' -DDLB -DGCC_WARN -DHACKDIR='"/nonexistent"'
   -DNOTPARMDECL
 sha16 = $(shell cat $(1) | sha256sum | cut -c1-16)
 
-.PHONY: all stock poke clean
+.PHONY: all stock stock367 poke clean
 all: $(B)/phv $(B)/phv_seed $(B)/phv_pre $(B)/urandom_fixed.so $(B)/seedapi $(B)/phfuzz
 stock: $(S)/ref/libnethack.so $(B)/phd_stock.so
+stock367: $(S7)/ref/libnethack.so $(B)/phd_stock367.so
 
 $(B)/phv: src/phv.c src/keylog.h $(ROOT)/include/ph_digest.h $(ROOT)/include/nletypes.h
 	@mkdir -p $(B)
@@ -49,6 +52,9 @@ $(B)/seedapi: src/seedapi.c $(ROOT)/include/nletypes.h
 $(S)/ref/libnethack.so: stock/build.sh stock/attknum.patch refs.toml
 	stock/build.sh
 
+$(S7)/ref/libnethack.so: stock/build.sh stock/attknum.patch refs.toml
+	stock/build.sh 367
+
 # the id covers the digest's source and the adapter's, as the engine's build does for its side
 $(B)/phd_stock.so: src/phd_stock.c src/appearance_canon.h $(ROOT)/src/ph_digest.c $(ROOT)/include/ph_digest.h $(S)/ref/libnethack.so
 	@mkdir -p $(B)
@@ -57,6 +63,16 @@ $(B)/phd_stock.so: src/phd_stock.c src/appearance_canon.h $(ROOT)/src/ph_digest.
 	  -DPHS_ADAPTER_SHA=0x$(call sha16,src/phd_stock.c src/appearance_canon.h)ULL -I$(SRC)/include -I$(S)/cmake/include \
 	  -I$(ROOT)/include -Isrc -Wno-deprecated-declarations -c -o $(B)/phd_stock.o src/phd_stock.c
 	$(CC) -shared -o $@ $(B)/phd_stock.o -L$(S)/ref -l:libnethack.so
+
+# the same adapter against NLE 1.3.0's headers (NetHack 3.6.7), for certify.sh --version 367
+$(B)/phd_stock367.so: src/phd_stock.c src/appearance_canon.h $(ROOT)/src/ph_digest.c $(ROOT)/include/ph_digest.h $(S7)/ref/libnethack.so
+	@mkdir -p $(B)
+	$(CC) $(OPT) -fPIC $(NHDEFS) -DNLE_ALLOW_SEEDING -DNLE_USE_TILES -DPHD_SRC='"$(ROOT)/src/ph_digest.c"' \
+	  -DPHD_SRC_SHA_C=0x$(call sha16,$(ROOT)/src/ph_digest.c)ULL -DPHD_SRC_SHA_H=0x$(call sha16,$(ROOT)/include/ph_digest.h)ULL \
+	  -DPHS_ADAPTER_SHA=0x$(call sha16,src/phd_stock.c src/appearance_canon.h)ULL -I$(SRC7)/include -I$(S7)/cmake/include \
+	  -I$(ROOT)/src/third_party/fcontext/include \
+	  -I$(ROOT)/include -Isrc -Wno-deprecated-declarations -c -o $(B)/phd_stock367.o src/phd_stock.c
+	$(CC) -shared -o $@ $(B)/phd_stock367.o -L$(S7)/ref -l:libnethack.so
 
 poke:
 	@test -n "$(LIBDIR)" -a -n "$(POKE)" || { echo "make poke LIBDIR=DIR POKE=FILE"; exit 2; }

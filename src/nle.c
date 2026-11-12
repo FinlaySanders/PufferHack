@@ -660,7 +660,8 @@ nle_settings_copy(nle_settings *d, const nle_settings *s)
         size_t n_ = strnlen(s->f, sizeof s->f);                           \
         memcpy(d->f, s->f, n_ < sizeof s->f ? n_ + 1 : n_);               \
     } while (0)
-    _Static_assert(offsetof(nle_settings, vardir) + sizeof(((nle_settings *) 0)->vardir) + sizeof(unsigned long) > sizeof(nle_settings)
+    _Static_assert(offsetof(nle_settings, version) + sizeof(int) + sizeof(unsigned long) > sizeof(nle_settings)
+                       && offsetof(nle_settings, version) > offsetof(nle_settings, vardir)
                        && offsetof(nle_settings, vardir) > offsetof(nle_settings, vardir_owned)
                        && offsetof(nle_settings, vardir_owned) > offsetof(nle_settings, true_glyphs)
                        && offsetof(nle_settings, true_glyphs) > offsetof(nle_settings, skip_gamelogs)
@@ -683,6 +684,14 @@ nle_settings_copy(nle_settings *d, const nle_settings *s)
     d->skip_gamelogs = s->skip_gamelogs;
     d->true_glyphs = s->true_glyphs;
     d->vardir_owned = s->vardir_owned;
+    d->version = s->version;
+}
+
+/* the game plays NetHack 3.6.7 (nle_settings.version) */
+boolean
+nh_v367(void)
+{
+    return current_nle_ctx && settings.version == 367;
 }
 
 nle_ctx_t *

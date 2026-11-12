@@ -23,10 +23,12 @@
   - the private directory a game without `var_dir` gets and loses at `ph_end`;
   - the wizard-mode `wizkit`;
   - `spawn_monsters` and `underfoot_glyphs`;
-  - the seeded clock's moon.
+  - the seeded clock's moon;
+  - the version: the `v` command names NetHack 3.6.6 or 3.6.7 as configured, and another value is refused.
 - `keylog.c`: games played as the trainer plays them (its options and bindings, partial fills with a refresh after every
   key), each logged with `include/ph_keylog.h`; every log reads back as the verifier reads it. `make test` leaves the logs
-  in `build/test/keylog.d`, for `verify/certify_run.sh build/test/keylog.d build`.
+  in `build/test/keylog.d` (NetHack 3.6.6) and `build/test/keylog367.d` (3.6.7, `V 367`), for
+  `verify/certify_run.sh build/test/keylog.d build`.
 
 The tests of engine internals use the engine's own interface through `engine.h`; programs use `include/pufferhack.h`.
 Exactness against stock NLE is checked by `verify/` (see its README).

@@ -1,6 +1,7 @@
 /* ph_keylog.h: games played as the trainer plays them (its options, its bindings, partial fills with a full refresh after the
-   start and every step), each logged into OUTDIR; every log must read back as the verifier reads it (same seeds, bindings,
-   options, record and keys). verify/certify.sh --corpus LIST --lib build --partial then replays the logs against stock. */
+   start and every step), NetHack 3.6.6 or with VERSION 367 3.6.7, each logged into OUTDIR; every log must read back as the
+   verifier reads it (same seeds, bindings, options, record, version and keys). verify/certify_run.sh OUTDIR build then
+   certifies them against stock. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,9 +46,9 @@ static unsigned long next(void)
 int main(int argc, char **argv)
 {
     if (argc < 3)
-        return fprintf(stderr, "usage: keylog DATADIR OUTDIR [GAMES] [KEYS]\n"), 2;
+        return fprintf(stderr, "usage: keylog DATADIR OUTDIR [GAMES] [KEYS] [VERSION]\n"), 2;
     const char *dat = argv[1], *out = argv[2];
-    int games = argc > 3 ? atoi(argv[3]) : 4, maxkeys = argc > 4 ? atoi(argv[4]) : 600;
+    int games = argc > 3 ? atoi(argv[3]) : 4, maxkeys = argc > 4 ? atoi(argv[4]) : 600, version = argc > 5 ? atoi(argv[5]) : 0;
     static nle_settings s;
     static keylog_t k;
     char p[4400], var[4200];
@@ -78,6 +79,7 @@ int main(int argc, char **argv)
         s.initial_seeds.use_init_seeds = 1;
         s.time_seed = seed, s.time_seed_is_set = 1, s.fix_moon_phase = 1; /* nethack_init_settings: */
         s.spawn_monsters = 1, s.underfoot_glyphs = 1, s.skip_gamelogs = 1;
+        s.version = version;
 
         char log[4200];
         snprintf(log, sizeof log, "%s/g%03d.keys", out, g);
@@ -105,8 +107,9 @@ int main(int argc, char **argv)
         CHECK(!strcmp(k.bind, "1000110110110000111"), "%s: bindings %s", log, k.bind);
         CHECK(!strcmp(k.options, "@rc") && !strcmp(k.rc, OPTS), "%s: options", log);
         CHECK(k.has_q && k.nkeys == n, "%s: record %d, %d keys of %d", log, k.has_q, k.nkeys, n);
+        CHECK(k.version == (version == 367 ? 367 : 0), "%s: version %d", log, k.version);
     }
     if (!fails)
-        printf("ok: %d games logged and read back\n", games);
+        printf("ok: %d games of NetHack %s logged and read back\n", games, version == 367 ? "3.6.7" : "3.6.6");
     return fails != 0;
 }

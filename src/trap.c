@@ -1891,6 +1891,13 @@ int style;
         bhitpos.x += dx;
         bhitpos.y += dy;
 
+        if (nh_v367() && !isok(bhitpos.x, bhitpos.y)) { /* NLE 1.3.0: the object stops at the map's edge */
+            bhitpos.x -= dx;
+            bhitpos.y -= dy;
+            x2 = bhitpos.x, y2 = bhitpos.y;
+            break;
+        }
+
         if ((mtmp = m_at(bhitpos.x, bhitpos.y)) != 0) {
             if (otyp == BOULDER && throws_rocks(mtmp->data)) {
                 if (rn2(3)) {

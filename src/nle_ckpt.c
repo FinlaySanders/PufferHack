@@ -25,7 +25,7 @@
 #include "tmt.h"
 
 #define CKPT_MAGIC 0x4b43484eU
-#define CKPT_VERSION 17
+#define CKPT_VERSION 18
 #define SCRATCH MAXLINFO
 
 enum { P_NULL, P_CTX, P_LIB, P_SLOT, P_HEAP };
@@ -35,6 +35,7 @@ struct ckpt_hdr {
     int ledger, underfoot;
     unsigned long time_seed;
     int time_seed_is_set, fix_moon_phase;
+    int nhversion; /* nle_settings.version: the loaded game goes on playing the NetHack it was saved in */
     uint32_t options; /* nle_options_id(): a load into a game started with other options is refused */
     long rl_blstats[NLE_BLSTATS_SIZE], rl_cond, rl_status_sig[NLE_RL_STATUS_SIG];
     struct nle_rl_inv_ckpt rl_inv;
@@ -862,6 +863,7 @@ nle_ckpt_save_into(nle_ctx_t *nle, void **buf, size_t *cap)
     h.strs_gap = nle->obs_cache.strs_gap;
     h.time_seed = settings.time_seed, h.time_seed_is_set = settings.time_seed_is_set;
     h.fix_moon_phase = settings.fix_moon_phase;
+    h.nhversion = settings.version;
     h.options = nle_options_id(nle);
     h.xlock_box = nh->g_lock_c_xlock.box ? nh->g_lock_c_xlock.box->o_id : 0;
     get_display(&h);
@@ -1069,6 +1071,7 @@ nle_ckpt_load(nle_ctx_t *nle, const void *blob, size_t len)
     settings.time_seed = h.time_seed;
     settings.time_seed_is_set = h.time_seed_is_set;
     settings.fix_moon_phase = h.fix_moon_phase;
+    settings.version = h.nhversion;
     nle_rl_ckpt_set(h.underfoot, h.rl_blstats, h.rl_cond, h.rl_status_sig, &h.rl_inv);
     nle->obs_cache.strs_gap = (char) h.strs_gap;
     nh->g_lock_c_xlock.box = h.xlock_box ? find_obj(h.xlock_box) : 0;

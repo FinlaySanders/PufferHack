@@ -38,10 +38,10 @@ TPLIBS = $(O)/libfcontext.a $(O)/libtmt.a
 
 SPECIAL = $(addsuffix .des,bigroom castle endgame gehennom knox medusa mines oracle sokoban tower yendor)
 QUEST = $(addsuffix .des,Arch Barb Caveman Healer Knight Monk Priest Ranger Rogue Samurai Tourist Valkyrie Wizard)
-DATHELP = help hh cmdhelp keyhelp history opthelp wizhelp
+DATHELP = help hh cmdhelp keyhelp history opthelp wizhelp hh367 history367
 DATIN = $(DATHELP) $(SPECIAL) $(QUEST) bogusmon.txt data.base dungeon.def engrave.txt epitaph.txt oracles.txt quest.txt \
   rumors.fal rumors.tru tribute license symbols
-DATDLB = $(DATHELP) dungeon tribute bogusmon data engrave epitaph oracles options quest.dat rumors
+DATDLB = $(DATHELP) dungeon tribute bogusmon data engrave epitaph oracles options options367 quest.dat rumors
 TOOLS = $(addprefix $(U)/,makedefs dgn_comp lev_comp dlb mkcanon)
 HDRS = $(wildcard include/*.h)
 
@@ -114,6 +114,11 @@ $(GEN): $(U)/makedefs $(U)/mkcanon
 
 $(BUILD)/dat/nhdat: $(addprefix dat/,$(DATIN)) $(TOOLS) $(GEN)
 	cp $(addprefix dat/,$(DATIN)) $(BUILD)/dat/
+	# license and symbols go where NLE installs them (its dat/CMakeLists.txt), in dat/: NetHack, which looks for them in the
+	# data directory itself, does not find them there, so ? -> license says "Cannot open" as stock does
+	mkdir -p $(BUILD)/dat/dat && mv $(BUILD)/dat/license $(BUILD)/dat/symbols $(BUILD)/dat/dat/
+	sed -e 's/NetHack version 3\.6\.6 \[post-release\]/NetHack version 3.6.7/' -e 's/through 3\.6\.6,/through 3.6.7,/' \
+	  $(BUILD)/dat/options > $(BUILD)/dat/options367
 	cd $(BUILD)/dat && for o in s d r q h e; do ../util/makedefs -$$o || exit 1; done && ../util/dgn_comp dungeon.pdf && \
 	  ../util/lev_comp $(SPECIAL) && ../util/lev_comp $(QUEST) && touch perm record logfile xlogfile && \
 	  LC_ALL=C ../util/dlb cf nhdat $(DATDLB) $$(LC_ALL=C ls *.lev)
@@ -122,7 +127,7 @@ install: all
 	install -d $(DESTDIR)$(PREFIX)/lib $(DESTDIR)$(PREFIX)/include $(DESTDIR)$(PREFIX)/share/nethackdir
 	install -m 755 $(BUILD)/libpufferhack.so $(DESTDIR)$(PREFIX)/lib/
 	install -m 644 include/pufferhack.h $(DESTDIR)$(PREFIX)/include/
-	cp -p $(BUILD)/dat/* $(DESTDIR)$(PREFIX)/share/nethackdir/
+	cp -rp $(BUILD)/dat/* $(DESTDIR)$(PREFIX)/share/nethackdir/
 
 clean:
 	rm -rf $(BUILD)
@@ -189,4 +194,5 @@ test: all
 	rm -rf $(BUILD)/test/config.d && mkdir -p $(BUILD)/test/config.d && $(BUILD)/test/config $(abspath $(BUILD))/dat $(BUILD)/test/config.d
 	$(CC) -O1 -Wall -Wextra -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify/src \
 	  -o $(BUILD)/test/keylog tests/keylog.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	rm -rf $(BUILD)/test/keylog.d && $(BUILD)/test/keylog $(abspath $(BUILD))/dat $(BUILD)/test/keylog.d 20 1000
+	rm -rf $(BUILD)/test/keylog.d $(BUILD)/test/keylog367.d && $(BUILD)/test/keylog $(abspath $(BUILD))/dat $(BUILD)/test/keylog.d 20 1000 \
+	  && $(BUILD)/test/keylog $(abspath $(BUILD))/dat $(BUILD)/test/keylog367.d 20 1000 367

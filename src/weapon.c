@@ -970,6 +970,9 @@ register struct monst *mon;
             if (newly_welded) {
                 /* fast-nle: sequence rng draws (arg eval order unspecified) */
                 const char *hand = mbodypart(mon, HAND);
+
+                if (nh_v367() && bimanual(obj)) /* 3.6.7: a two-handed weapon welds to both hands */
+                    hand = makeplural(hand);
                 char *mnm = s_suffix(mon_nam(mon));
                 const char *slf = is_plural(obj) ? "themselves" : "itself";
                 char *tnm = Tobjnam(obj, "weld");

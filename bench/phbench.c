@@ -1,6 +1,6 @@
 /* phbench: engine throughput on recorded games, as a vector env steps them.
  *
- *   phbench LIST --lib DIR [--games-per-core G] [--cpus 0,2,4] [--passes P] [--trainer] [--sample FILE]
+ *   phbench LIST --lib DIR [--games-per-core G] [--cpus 0,2,4] [--passes P] [--trainer] [--sample FILE] [--version 366|367]
  *
  * LIST has one game per line: key log, first timed key, end key. Each worker is pinned to one CPU and holds G games; it steps
  * them round-robin, one key per game in turn. Keys before a game's window replay untimed (the young workload starts at key 0,
@@ -11,7 +11,8 @@
  * --trainer fills as PufferLib's env does: partial fills on every key, and one full fill (ph_refresh) whenever the game is
  * back at its command prompt (no menu, text or yes/no prompt and no --More--), which is where an agent's step ends.
  * --sample FILE samples the program counter every 200 us of CPU time (SIGPROF) and writes the samples inside the library as
- * offsets, one per line, for bench/attribute.py. */
+ * offsets, one per line, for bench/attribute.py.
+ * --version 367 plays every game as NetHack 3.6.7 (default: each log's own, 3.6.6 without a V line). */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <pthread.h>
@@ -29,7 +30,7 @@ static void (*p_default)(ph_config *);
 static ph_game *(*p_start)(ph_obs *, const ph_config *);
 static ph_game *(*p_step)(ph_game *, ph_obs *);
 static ph_game *(*p_refresh)(ph_game *, ph_obs *);
-static int trainer;
+static int trainer, version;
 static unsigned long lib_lo, lib_hi;
 static unsigned long *samples;
 static volatile long nsamples, sample_cap;
@@ -112,6 +113,7 @@ static int slot_start(slot_t *s, const entry_t *e, int w)
     c.seeded_clock = s->k.time_set, c.clock_seed = s->k.time_seed;
     c.spawn_monsters = s->k.spawn, c.underfoot_glyphs = s->k.underfoot;
     c.true_glyphs = strcmp(s->k.trueg, "-") != 0;
+    c.version = version ? version : s->k.version;
     const char *b = s->k.bind;
 #define ON(i) (b[i] == '1')
     memset(&s->o, 0, sizeof s->o);
@@ -224,6 +226,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--passes")) passes = atoi(ARG());
         else if (!strcmp(argv[i], "--dat")) dat = ARG();
         else if (!strcmp(argv[i], "--trainer")) trainer = 1;
+        else if (!strcmp(argv[i], "--version")) version = atoi(ARG());
         else if (!strcmp(argv[i], "--sample")) sfile = ARG();
         else if (argv[i][0] != '-' && !lst) lst = argv[i];
         else lst = NULL, i = argc;

@@ -21,6 +21,7 @@ STATIC_DCL char *NDECL(nextmbuf);
 STATIC_DCL void FDECL(getpos_help, (BOOLEAN_P, const char *));
 STATIC_DCL int FDECL(CFDECLSPEC cmp_coord_distu, (const void *, const void *));
 STATIC_DCL boolean FDECL(gather_locs_interesting, (int, int, int));
+STATIC_DCL void FDECL(nh_name_cut, (char *));
 STATIC_DCL void FDECL(gather_locs, (coord **, int *, int));
 STATIC_DCL int FDECL(gloc_filter_floodfill_matcharea, (int, int));
 STATIC_DCL void FDECL(auto_describe, (int, int));
@@ -1094,6 +1095,15 @@ struct obj *obj;
     return "";
 }
 
+/* 3.6.7 (name_from_player): a name the player types is cut to PL_PSIZ - 1 characters */
+STATIC_OVL void
+nh_name_cut(buf)
+char *buf;
+{
+    if (nh_v367() && strlen(buf) >= PL_PSIZ)
+        buf[PL_PSIZ - 1] = '\0';
+}
+
 /* historical note: this returns a monster pointer because it used to
    allocate a new bigger block of memory to hold the monster and its name */
 struct monst *
@@ -1202,6 +1212,7 @@ do_mname()
         return;
     /* strip leading and trailing spaces; unnames monster if all spaces */
     (void) mungspaces(buf);
+    nh_name_cut(buf);
 
     /* Unique monsters have their own specific names or titles.
      * Shopkeepers, temple priests and other minions use alternate
@@ -1265,6 +1276,7 @@ register struct obj *obj;
         return;
     /* strip leading and trailing spaces; unnames item if all spaces */
     (void) mungspaces(buf);
+    nh_name_cut(buf);
 
     /*
      * We don't violate illiteracy conduct here, although it is
@@ -1527,6 +1539,10 @@ struct obj *obj;
     getlin(qbuf, buf);
     if (!*buf || *buf == '\033')
         return;
+    if (nh_v367()) { /* 3.6.7's name_from_player: spaces stripped here (again below), then the cut */
+        (void) mungspaces(buf);
+        nh_name_cut(buf);
+    }
 
     /* clear old name */
     if (*str1)

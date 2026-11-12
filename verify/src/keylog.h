@@ -15,6 +15,7 @@ typedef struct {
     char bind[32], trueg[64], options[32768], rc[65536], record[65536];
     int nkeys, cap, *keys;
     int has_q, no_record, rec_fmt;
+    int version; /* V: the NetHack the game played (nle_settings.version; 0, no V line: 3.6.6) */
 } keylog_t;
 
 static int keylog_read(const char *path, keylog_t *k)
@@ -46,6 +47,7 @@ static int keylog_read(const char *path, keylog_t *k)
         case 'O': line[strcspn(line, "\n")] = 0; snprintf(k->options, sizeof k->options, "%s", line + 2); break;
         case 'R': strncat(k->rc, line + 2, sizeof k->rc - strlen(k->rc) - 1); break;
         case 'P': k->rec_fmt = 1; break;
+        case 'V': sscanf(line, "V %d", &k->version); break;
         case 'Q':
             k->has_q = 1;
             if (!strcmp(line, "Q0\n"))

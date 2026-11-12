@@ -1,7 +1,8 @@
 # Deviations from stock NetHack 3.6.6
 
 PufferHack aims to play exactly the game of untouched stock NLE 0.9.0 (NetHack 3.6.6) built with gcc, plus NetHack 3.7's
-`attknum = 0` fix in `hitum_cleave`. This file lists every known difference, from a line-by-line audit of the fork's
+`attknum = 0` fix in `hitum_cleave`; a game started with `version = 367` plays NLE 1.3.0's NetHack 3.6.7 the same way
+(`verify/README.md`, "NetHack 3.6.7"). This file lists every known difference, from a line-by-line audit of the fork's
 34K changed lines against stock, an execution diff of all setup state, about 6,000 wizard-mode games reaching every special
 level, quest and endgame, and a coverage map of which changed lines the certified corpora execute (87.8%). `verify/` checks
 a build against stock; its corpora pass with the expected outcomes in `verify/known.tsv` and `verify/stock/aborts.tsv`.
@@ -25,6 +26,9 @@ undefined memory, observation extensions).
 | U1 | info | K | sort_rooms is a stable insertion sort over stock's lx-only do_comp; equals glibc's stable merge qsort (<=40 rooms), not unstable qsorts (musl, macOS). | `src/mklev.c:82-132` |
 | U2 | major | K | hitum_cleave attknum = 0 (NetHack 3.7 fix of an uninitialised read); present on both sides of the reference. | `src/uhitm.c hitum_cleave (lean 0f4efcabe)` |
 | U3 | major | K | 172 unsequenced call-argument sites pinned to gcc 13.3's evaluation order (stock built by gcc). Differs from clang-built stock by design. | `44 files (commit 1033d072a)` |
+| V1 | info | UB | NetHack 3.6.7's bounded name formatting in both versions: the text equals 3.6.6's unless a string nears BUFSZ, where stock 3.6.6 overruns its buffer. | `src/objnam.c xcalled, an, the; src/invent.c xprname; src/o_init.c disco_append_typename; src/pager.c append_str` |
+| V2 | info | UB | NLE 1.2.0's window-teardown guard in both versions: stock 0.9.0 reads wins[-1] when there is no message window. | `win/tty/wintty.c free_window_info` |
+| V3 | minor | UB | 3.6.7 games keep NLE 0.9.0's rn2/rnd/rnl/d argument checks (impossible, no draw); NLE 1.3.0, a released build, divides by zero there. No recorded game calls them with a bad argument. | `src/rnd.c` |
 | O1 | minor | K | Object glyphs show the appearance mapped to a canonical description twin (true type once identified); stock's port stores the description slot. Residual harness emulation limit: 39 trainer3 games differ in obs.ig only (gem twins under hallucination). | `win/rl/winrl.cc:109-165 (shuffled_glyph)` |
 | O2 | minor | K | Underfoot glyph shown on the hero's square (settings.underfoot_glyphs). | `win/rl/winrl.cc (fill_obs underfoot)` |
 | O3 | minor | K | internal[6] is the engraving-underfoot channel, fed by fork-only u.nle_engr_* fields (also cleared in setmangry); stock writes 0. The fields grow struct you by 8 bytes (P5). | `win/rl/winrl.cc:673-677` |
@@ -68,6 +72,7 @@ undefined memory, observation extensions).
 
 | id | severity | reach | behaviour before the fix | fixed by (commit) |
 |---|---|---|---|---|
+| F1 | minor | K | The data directory held license and symbols at its top level; NLE installs them in dat/ (dat/CMakeLists.txt), where NetHack, looking in the data directory itself, does not find them. So ? -> license showed the licence where stock says "Cannot open "license"." (and a symset option could load where stock's cannot). Found by 3.6.7 reach games. | "NetHack 3.6.7 as a per-game option" |
 | P3 | minor | K | Tombstone year, death date, record and xlogfile end times read the wall clock in seeded games while P1/P2 pin the rest; the harness pins stock's clock, so every K-text death differs in the tombstone year (W2 30/50). | "seeded clock answers every date: with fix_moon_phase and a time seed t..." |
 | O4 | major | K | Under !status_updates bot()/timebot() fill blstats directly (rl_bot_direct). REVISED by this audit: not observation-only. The direct fill computes the status signature through near_capacity_hot -> weight_cap_adjusted -> float_vs_flight, a game-state side effect stock has only with status_updates on (see N04). Default certify mode hides it by deleting !status_updates from stock's rc. | "!status_updates plays stock's !status_updates game: the RL port's stat..." |
 | R-quest | major | K | mons[] is const and role_init's per-game quest fixups are deleted (7b77a35d3). Leader/guardian maligntyp keep monst.c values for most role x alignment; the Tourist's nemesis (Master of Thieves) keeps Rogue-leader data. Consequences confirmed: Ranger guardians malign -21 vs -15 (set_malign); Tourist goal level differs from the nemesis's creation on (peaceful during m_initinv, rnd_misc_item muse.c:2036-2038, no Bell, malign -20 vs 20, STRAT_CLOSE vs WAITFORU, killing it is murder, no nemdead); quest_chat impossible() for a ^G nemesis; chaotic Wizard summon nasties castalign; neutral Caveman Sceptre of Might DALIGN bonus vs Karnov; stethoscope/probing prints the wrong alignment for own leader/guardians in 13 role x alignment combinations (normal play). Fix constraint: nh_spw (SPW_COVETOUS, SPW_MT2_NOFAST) is built once per process from mons[], and one process runs several roles. | "quest leader, guardian and nemesis data are stock's again: stock's rol..." |

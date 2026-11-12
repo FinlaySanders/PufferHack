@@ -17,14 +17,18 @@ OUT=${OUT:-$D/cert}; mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd); L=$(cd "$L" && pw
 find "$(cd "$D" && pwd)" -name '*.keys' -not -path "$OUT/*" | sort > "$OUT/logs.lst"
 N=$(wc -l < "$OUT/logs.lst")
 [ "$N" -gt 0 ] || { echo "certify_run.sh: no key logs under $D" >&2; exit 2; }
+# the NetHack the games played (ph_keylog.h's V line): one run, one version
+NV=$(xargs -d '\n' grep -l -m1 '^V 367$' < "$OUT/logs.lst" | wc -l)
+[ "$NV" = 0 ] || [ "$NV" = "$N" ] || { echo "certify_run.sh: $NV of $N logs played NetHack 3.6.7, the rest 3.6.6: certify them apart" >&2; exit 2; }
+VER=366; [ "$NV" = "$N" ] && VER=367
 ok=1
 for p in run; do
-  "$V/certify.sh" --corpus "$OUT/logs.lst" --lib "$L" --jobs "$JOBS" --partial --probes --bind-all --status-ref --out "$OUT/$p" \
+  "$V/certify.sh" --corpus "$OUT/logs.lst" --lib "$L" --jobs "$JOBS" --version $VER --partial --probes --bind-all --status-ref --out "$OUT/$p" \
     > "$OUT/$p.txt" 2>&1
   grep -q '^result  PASS' "$OUT/$p.txt" || ok=0
 done
 {
-  echo "certificate of $N games under $(cd "$D" && pwd), $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "certificate of $N games of NetHack $(echo $VER | sed 's/./&./g; s/\.$//') under $(cd "$D" && pwd), $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "engine  $L/libpufferhack.so sha256 $(sha256sum < "$L/libpufferhack.so" | cut -d' ' -f1)"
   grep -E '^(stock   /|digest |harness )' "$OUT/run/summary.txt" | sed 's/^/        /;s/^        //'
   for p in run; do

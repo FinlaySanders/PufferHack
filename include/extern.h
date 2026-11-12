@@ -691,6 +691,7 @@ E int NDECL(nh_mapseen_tracked);
 E void FDECL(nh_recalc_mapseen_track, (int));
 E int FDECL(mapseen_typ_slow, (const struct rm *, int));
 E boolean NDECL(nle_at_command);
+E boolean NDECL(nh_v367);
 E void NDECL(nle_ckpt_regions_reset);
 E void FDECL(mapseen_temple, (struct monst *));
 E void FDECL(room_discovered, (int));

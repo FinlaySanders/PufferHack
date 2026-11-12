@@ -158,6 +158,8 @@ typedef struct nle_settings {
     bool vardir_owned;
     /* the game's writable files (record, logfile, xlogfile, saves, bones, locks); empty: hackdir */
     char vardir[4096];
+    /* the NetHack the game plays: 0 or 366, NetHack 3.6.6 as NLE 0.9.0 plays it; 367, NetHack 3.6.7 as NLE 1.3.0 plays it */
+    int version;
 
 } nle_settings;
 
