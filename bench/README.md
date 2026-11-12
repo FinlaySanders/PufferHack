@@ -28,11 +28,18 @@ On a 14900K's 8 P-cores (the grid, 2026-11-12, `bench/history.tsv`):
 
 With the trainer's fills the numbers are within noise of these.
 
-A profile-guided build (`bench/pgo.sh`, trained on held-out ci games) is faster on most of the grid:
-- young: +6% to +14%;
-- mature: +2% to +6%.
+`make pgo` builds a profile-guided library in `build-pgo/` (`bench/pgo.sh`). Its profile comes from 48 young and 48
+champion games bundled in `bench/pgo-train.tar.gz` (110 KB). They come from the ci corpus, not from the trained corpus the
+bench plays.
 
-It passes the quick tier.
+On 8 loaded P-cores at 37 games per core, with trainer fills (2026-11-12, `ab.sh`, 3 rounds):
+- young: +11%, outside the noise;
+- mature: +3%, inside the noise.
+
+Earlier, across the whole grid: young +6% to +14%, mature +2% to +6%.
+
+Training on the whole ci corpus (1,178 games) gave the same speed. The build is reproducible: the same compiler and
+sources give a byte-identical library. It passes the quick tier.
 
 Where the time goes (`attribute.sh`, trainer fills, 37 games per core):
 - mature: monsters 47%, game rules 19%, RNG 11%, vision 10%, observations 4%. `isaac64_update`, the RNG's buffer refill,

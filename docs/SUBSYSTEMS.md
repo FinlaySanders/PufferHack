@@ -148,22 +148,26 @@ single game.
 
 ## Where speed can still come from
 
+The cheapest speed needs no source change: `make pgo` (bench/README.md) is 11% faster on young play and 3% faster on mature
+play, on 8 loaded P-cores.
+
 Ceilings are each subsystem's share of the workload at 37 games per core. Gains from different items do not add: past
 stacks delivered 0.55-0.75x of the sum of their separate gains.
 
-1. **Footprint, the cache tax: 21% of young time and 27% of mature time** at the trainer's setting (37 games per core, all
-   eight cores loaded). The tax falls mostly on:
-   - the far fast path (monster and level lines);
-   - the resume;
-   - vision;
-   - distress.
+1. **The game-switch tax: 21% of young time and 27% of mature time** at the trainer's setting (37 games per core, all
+   eight cores loaded). Most of it is not data. Hardware counters in the engine campaigns measured what switching games
+   costs:
+   - conditional-branch mispredicts: about 60%;
+   - L1 data misses: about 15%;
+   - the TLB: nothing measurable (the context slabs are already on huge pages);
+   - the rest is instruction state.
 
-   The levers are fewer cache lines touched per key per game:
-   - hot fields packed together;
-   - compact monster and terrain planes;
-   - read-only tables shared between games instead of copied into each.
+   A cache simulation of the bench (cachegrind, L2-sized last level) agrees on the data side: about 177 extra L1 misses per
+   young key at 37 games per core, spread thin over hundreds of lines. The largest are stores into the observation, which
+   are cold by design, and the RNG's 4 KB state; no other line is above 2%.
 
-   Judge these on the loaded grid (`history.sh`), not on one core, because one core understates the shared-cache contention.
+   Data-layout programs have come up flat several times, and prefetching is closed (below). What remains is cutting
+   branchy work outright (items 2-4), which shrinks both the work and the predictor state it needs.
 2. **Vision, derived state: young 19%, mature 6%.**
    - The update loop: a young update visits about 73 cells, and only about 14 of them change. The redraws of those 14 are
      most of its cost. Skipping the unchanged cells exactly is worth at most about 2-3% of young play.
@@ -183,7 +187,7 @@ stacks delivered 0.55-0.75x of the sum of their separate gains.
 4. **Output: young 9%, mature 5%.** These are already cache pumps, so little is left to take.
 5. **The far act: mature 53%.** Exact rewrites of its instructions stopped paying in the engine campaigns. They cut
    instructions, but the act's time is stalls from the breadth of NetHack's rules: dependent tests, mispredicts, and a hot
-   path larger than L1i. Its cache misses are item 1.
+   path larger than L1i. Its share of the switch tax is item 1.
 6. **Game start and end: about 2% of young play,** and less for longer games.
 
 Closed, with the measurements in the engine's history:

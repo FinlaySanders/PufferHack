@@ -45,7 +45,7 @@ DATDLB = $(DATHELP) dungeon tribute bogusmon data engrave epitaph oracles option
 TOOLS = $(addprefix $(U)/,makedefs dgn_comp lev_comp dlb mkcanon)
 HDRS = $(wildcard include/*.h)
 
-.PHONY: all lib data install clean test verify bench shadow phases
+.PHONY: all lib data install clean test verify bench shadow phases pgo
 all: lib data
 lib: $(BUILD)/libpufferhack.so
 data: $(BUILD)/dat/nhdat
@@ -140,6 +140,9 @@ phases:
 
 # the throughput benchmark: bench/README.md
 bench: all bench/phbench
+# a profile-guided library in build-pgo/, trained on the recorded games in bench/pgo-train.tar.gz (bench/pgo.sh)
+pgo: bench/phbench
+	bash bench/pgo.sh
 bench/phbench: bench/phbench.c include/pufferhack.h verify/src/keylog.h
 	$(CC) -O2 -march=x86-64-v3 -Wall -Wno-unused-function -Wno-format-truncation -Iinclude -o $@ $< -ldl -lpthread
 
