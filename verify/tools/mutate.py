@@ -9,7 +9,7 @@
 A mutant is one small change on one changed line: a condition negated, one operator swapped (== !=, < <=, > >=, && ||,
 + -, ++ --, += -=), an integer literal moved by one, or a statement deleted. Each site calls PH_MUT(k), which records that
 the game reached it and is true only for the active mutant, so one build serves every mutant and the unmutated game."""
-import os, re, sys, json, shutil, subprocess, hashlib
+import os, re, sys, json, shutil, signal, subprocess, hashlib
 
 LIBDIRS = ['src', 'win/tty', 'win/rl']
 LIBFILE = lambda rel: rel.startswith(('src/', 'win/tty/')) and rel.endswith('.c') or rel == 'win/rl/winrl.cc'  # the Makefile's LIBSRC
@@ -672,10 +672,17 @@ def run(a):
         os.makedirs(d)
         lst = os.path.join(d, 'list.txt')
         open(lst, 'w').write(path + '\n')
-        r = subprocess.run([os.path.join(o.verify, 'certify.sh'), '--corpus', lst, '--lib', lib, '--dat', o.dat, '--jobs', '1',
-                            '--controls', '0', '--out', os.path.join(d, 'out')] + MODEARGS[m],
-                           env=dict(os.environ, PH_MUT=str(k)), capture_output=True, text=True)
-        txt = r.stdout + r.stderr
+        p = subprocess.Popen([os.path.join(o.verify, 'certify.sh'), '--corpus', lst, '--lib', lib, '--dat', o.dat, '--jobs', '1',
+                              '--controls', '0', '--out', os.path.join(d, 'out')] + MODEARGS[m],
+                             env=dict(os.environ, PH_MUT=str(k)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             start_new_session=True)
+        try:
+            txt, _ = p.communicate(timeout=120)
+        except subprocess.TimeoutExpired:  # the game hangs under certify too (its workers wait 900 s per try)
+            os.killpg(p.pid, signal.SIGKILL)
+            p.communicate()
+            return True, 'certify hung on the game (120 s)'
+        r = p
         # the verdict on the game itself: a one-game run cannot plant its controls, and other lines are about the run
         same = re.search(r'^stock +PASS ', txt, re.M) is not None
         return not same, txt.strip().split('\n')[-1][:200] if txt.strip() else f'rc {r.returncode}'

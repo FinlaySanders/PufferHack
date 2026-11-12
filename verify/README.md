@@ -300,7 +300,8 @@ shares is no finding, but a crash only the engine has would be one.
 Results on 2026-11-12. Mutants are taken only from compiled files: 10,040, on 109 files. Sources: the quick tier in default,
 bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the fuzzer's games.
 - **Caught:** 5,611, which is 66.1% of the 8,490 mutants some game reaches. 41 more were caught only by the check build's
-  cache audit.
+  cache audit. This and the next run's counts include about 1% of games certify passed, which the confirmation then counted
+  as caught (see the corrected re-score below).
 - **Survived:** 2,879. Some stopped at a cap of 100 or 300 games per mode, so the score is a lower bound.
   - In a sample, most survivors only change speed: a fast path skipped, a prefetch dropped, a pool sized differently. Play is
     identical, so no behaviour test can catch them; the benchmark is their judge.
@@ -332,6 +333,11 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
 After the probe section, the inventory-buffer reference and the new scenarios, the tree was re-scored the same day. The run
 used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100 games:
 - **Overall:** 5,617 caught, 66.2% of the 8,486 reached. This is with fewer modes than the table above.
+- **Corrected:** that run's confirmation counted any failing certify run as a catch, and a one-game run always fails on
+  its unplanted controls: 50 of its catches were games certify passed. Re-scored with the game's own verdict, and with the
+  later scenarios: 5,634 of 8,567 reached, 65.8%, in 52 minutes (16 with today's confirmation timeout) instead of 109.
+- **Past the cap:** of 150 capped survivors replayed on up to 1,000 games per mode, 23 were caught. The full score is
+  therefore about 69-70%.
 - **API and engine loop:** 22.0% to 70.1%.
 - **Probe API alone:** 36 of 299 caught to 265 of 298 reached.
 - **Inventory export (`inv_export_item`, `inv_shift`):** 1 of 48 to 37 of 48.
