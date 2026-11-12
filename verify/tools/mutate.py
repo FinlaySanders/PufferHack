@@ -596,6 +596,8 @@ def run(a):
     ap.add_argument('--only', default='')
     ap.add_argument('--extra', default='', help='a list of key logs: mode "extra" (add it to --modes)')
     ap.add_argument('--cap', type=int, default=0, help='games per mode before a mutant counts as survived-cap (0: every game)')
+    ap.add_argument('--every', type=int, default=16, help="the state digest every N keys and at a game's end, else RNG, "
+                    'message, position and every bound buffer (1: the state every key); certify confirms each difference')
     o = ap.parse_args(a)
     o.tree, o.out, o.verify, o.dat = map(os.path.abspath, (o.tree, o.out, o.verify, o.dat))
     o.extra = o.extra and os.path.abspath(o.extra)
@@ -623,15 +625,16 @@ def run(a):
             os.makedirs(d, exist_ok=True)
             open(os.path.join(d, 'list.txt'), 'w').write('\n'.join(s) + '\n')
             shards[m].append((d, s))
-            if not os.path.exists(os.path.join(d, 'done')):
+            dn = os.path.join(d, 'done')
+            if not (os.path.exists(dn) and open(dn).readline().strip() == f'every {o.every}'):
                 todo.append(d)
         if todo:
             t0 = time.time()
             def rec(d):
-                r = subprocess.run([phv, 'mutant', os.path.join(d, 'list.txt'), d, '--lib', lib, '--dat', o.dat, '--record'] +
-                                   MODEARGS[m], capture_output=True, text=True)
+                r = subprocess.run([phv, 'mutant', os.path.join(d, 'list.txt'), d, '--lib', lib, '--dat', o.dat, '--record',
+                                    '--every', str(o.every)] + MODEARGS[m], capture_output=True, text=True)
                 if r.returncode == 0:
-                    open(os.path.join(d, 'done'), 'w').write(r.stdout)
+                    open(os.path.join(d, 'done'), 'w').write(f'every {o.every}\n' + r.stdout)
                 return d, r.returncode, r.stdout.strip()[-200:] + r.stderr.strip()[-300:]
             with cf.ThreadPoolExecutor(o.jobs) as ex:
                 for d, rc, msg in ex.map(rec, todo):
@@ -670,10 +673,12 @@ def run(a):
         lst = os.path.join(d, 'list.txt')
         open(lst, 'w').write(path + '\n')
         r = subprocess.run([os.path.join(o.verify, 'certify.sh'), '--corpus', lst, '--lib', lib, '--dat', o.dat, '--jobs', '1',
-                            '--out', os.path.join(d, 'out')] + MODEARGS[m],
+                            '--controls', '0', '--out', os.path.join(d, 'out')] + MODEARGS[m],
                            env=dict(os.environ, PH_MUT=str(k)), capture_output=True, text=True)
         txt = r.stdout + r.stderr
-        return r.returncode != 0, txt.strip().split('\n')[-1][:200] if txt.strip() else f'rc {r.returncode}'
+        # the verdict on the game itself: a one-game run cannot plant its controls, and other lines are about the run
+        same = re.search(r'^stock +PASS ', txt, re.M) is not None
+        return not same, txt.strip().split('\n')[-1][:200] if txt.strip() else f'rc {r.returncode}'
     def one(k):
         rm = reach.get(k, {})
         if not any(rm.get(m) for m in modes):
@@ -693,7 +698,8 @@ def run(a):
                     of = os.path.join(o.out, 'tmp', f'{k}_{m}_{j}.order')
                     os.makedirs(os.path.dirname(of), exist_ok=True)
                     open(of, 'w').write('\n'.join(map(str, order)) + '\n')
-                    p = subprocess.Popen([phv, 'mutant', os.path.join(d, 'list.txt'), d, '--lib', lib, '--dat', o.dat, '--order', of] +
+                    p = subprocess.Popen([phv, 'mutant', os.path.join(d, 'list.txt'), d, '--lib', lib, '--dat', o.dat, '--order', of,
+                                          '--every', str(o.every)] +
                                          MODEARGS[m], env=dict(os.environ, PH_MUT=str(k)),
                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                     out, _ = p.communicate()

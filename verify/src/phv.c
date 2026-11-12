@@ -82,6 +82,8 @@ static struct {
     int jobs, fjobs, timeout, keep, no_emu, bindall, rerun_cap;
     int ckpt, probes;               /* engine side: --ckpt N transplants a checkpoint every N keys, --probes calls every probe */
     int partial;                    /* engine side: --partial fills as the trainer does (partial fills, then nle_obs_refresh) */
+    int every;                      /* phv mutant --every N: the state line every N keys and at the end, else the digest line
+                                       and the bound buffers' bytes (record and compare must agree) */
     double fshare, fresh;
     unsigned long seed;
     const char *ignore;             /* state components statecmp ignores */
@@ -195,6 +197,8 @@ static int fork_load(void)
 }
 
 static nle_obs FO;
+static void *fo_buf[19];
+static size_t fo_len[19];
 static void *falloc(int on, void **slot, size_t n)
 {
     if (!*slot)
@@ -202,7 +206,42 @@ static void *falloc(int on, void **slot, size_t n)
     if (!on)
         return NULL;
     memset(*slot, 0, n);
+    for (int i = 0; i < 19; i++)
+        if (!fo_buf[i] || fo_buf[i] == *slot) {
+            fo_buf[i] = *slot, fo_len[i] = n;
+            break;
+        }
     return *slot;
+}
+/* the buffers the digest compares (ph_digest.c's phd_fork_obs), for the keys --every skips the state line at */
+static uint64_t fo_hash(void)
+{
+    int in9[9] = { 0 };
+    if (FO.internal)
+        memcpy(in9, FO.internal, sizeof in9), in9[6] = 0;
+    const void *b[16] = { FO.glyphs, FO.chars, FO.colors, FO.specials, FO.blstats, FO.message, FO.prog_state,
+                          FO.internal ? in9 : NULL, FO.inv_glyphs, FO.inv_strs, FO.inv_letters, FO.inv_oclasses, FO.tty_chars,
+                          FO.tty_colors, FO.tty_cursor, FO.misc };
+    uint64_t c = 0;
+    for (int i = 0; i < 16; i++) {
+        size_t n = b[i] == in9 ? sizeof in9 : 0;
+        for (int j = 0; j < 19 && !n; j++)
+            if (fo_buf[j] == b[i])
+                n = fo_len[j];
+        if (!b[i] || !n)
+            continue;
+        const unsigned char *p = b[i];
+        size_t k = 0;
+        for (; k + 8 <= n; k += 8) {
+            uint64_t w;
+            memcpy(&w, p + k, 8);
+            c = chainmix(c, w);
+        }
+        for (; k < n; k++)
+            c = chainmix(c, p[k]);
+        c = chainmix(c, (uint64_t) i);
+    }
+    return c;
 }
 
 /* negative controls, both on the engine side and inherited by its reruns; each must be reported at exactly its key.
@@ -276,12 +315,17 @@ static uint64_t mk_c, *mk_base;
 static long mk_pos, mk_end;
 static FILE *mk_out;
 static void (*m_reset)(void), (*m_setkey)(unsigned);
+static int mk_cheap; /* this key's digest skipped the state line (--every) */
 static void mk_key(const uint64_t *v, int st)
 {
     uint64_t c = mk_c; /* every component fold() chains: the digest line, and the state line when there is one */
-    for (int k = 0; k < (st ? PHD_NCOMP : PHD_NDIG); k++)
+    int cheap = mk_cheap;
+    mk_cheap = 0;
+    for (int k = 0; k < (st && !cheap ? PHD_NCOMP : PHD_NDIG); k++)
         c = chainmix(c, v[k]);
-    mk_c = c = chainmix(c, (uint64_t) st);
+    if (cheap) /* a key between --every's state lines: the bound buffers' bytes instead */
+        c = chainmix(c, v[PHD_OBS0]);
+    mk_c = c = chainmix(c, (uint64_t) st + 2 * (uint64_t) cheap);
     if (mk_mode == 1)
         fwrite(&c, sizeof c, 1, mk_out);
     else if (mk_pos >= mk_end || mk_base[mk_pos] != c) {
@@ -342,6 +386,8 @@ static uint64_t probe_all(nle_ctx_t *c, nle_obs *o, int refresh_obs)
     static short path[512], ids[64];
     static signed char levs[64], fails[64];
     static char buf[256];
+    if (refresh_obs && mk_mode && O.every > 1 && mk_pos % O.every && mk_pos < K.nkeys)
+        return 0; /* phv mutant --every N: the probes at the keys the state line is digested at */
     uint64_t hh = 0xcbf29ce484222325ULL;
     long v = shop_price(c);
     hh = ph_mix(hh, &v, sizeof v);
@@ -1944,6 +1990,20 @@ static int certify(const char *list, const char *outdir)
     return 0;
 }
 
+/* phv mutant --every N: the state line at every Nth key and at the last; between them the digest line and the bound buffers */
+static f_dig_t f_dig_full;
+static int mk_dig(nle_ctx_t *c, const nle_obs *o, unsigned mode, void *ws, unsigned long long *v)
+{
+    long i = mk_pos - 1; /* this game's key; -1 is the start */
+    if ((mode & PHD_STATE) && i >= 0 && (i + 1) % O.every && i + 1 < K.nkeys) {
+        int n = f_dig_full(c, o, 0, ws, v);
+        v[PHD_OBS0] = fo_hash();
+        mk_cheap = 1;
+        return n;
+    }
+    return f_dig_full(c, o, mode, ws, v);
+}
+
 /* phv mutant LIST DIR: the fork side over LIST's games in one process. --record writes DIR/keys.bin (every key's running
    hash), DIR/index.tsv (game, first record, records, ns, log) and DIR/reach.bin ((game, site, first key) per reached site of a
    schemata library); without it, the games DIR/order lists (indices into LIST, default all) are compared with that record:
@@ -1970,6 +2030,8 @@ static int mutant_run(const char *list, const char *dir, int record, const char 
     snprintf(p, sizeof p, "%s/hack", g_wd);
     if (hd_init(&H, O.dat, p) != 0 || fork_load())
         return 2;
+    if (O.every > 1)
+        f_dig_full = f_dig, f_dig = mk_dig;
     void *h = dlopen(NULL, RTLD_NOW);
     (void) h;
     snprintf(p, sizeof p, "%s/libpufferhack.so", O.lib);
@@ -2091,7 +2153,7 @@ static void usage(void)
             "       phv game fork|stock LOG [--perkey FILE] [--text-at K FILE] (same library options)\n"
             "       phv cmpkey FORK.pk STOCK.pk LOG [--fork-rc N] [--stock-rc N] [--ignore a,b]\n"
             "       phv id (the digest ids of --lib and --stock-digest)\n"
-            "       phv mutant LIST DIR --lib DIR --dat DIR [--bind-all] [--record] [--order FILE] [--timeout S] (mutation runs)\n");
+            "       phv mutant LIST DIR --lib DIR --dat DIR [--bind-all] [--record] [--order FILE] [--every N] [--timeout S] (mutation runs)\n");
     exit(2);
 }
 
@@ -2103,7 +2165,7 @@ int main(int argc, char **argv)
     int np = 0, frc = 0, src = 0;
     long text_at = -2;
     const char *perkey = NULL, *textf = NULL, *order = NULL;
-    int record = 0;
+    int record = 0, timeout_set = 0;
     for (int i = 2; i < argc; i++) {
         const char *a = argv[i];
 #define ARG() (i + 1 < argc ? argv[++i] : (usage(), ""))
@@ -2115,13 +2177,14 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--jobs")) O.jobs = atoi(ARG());
         else if (!strcmp(a, "--fork-jobs")) O.fjobs = atoi(ARG());
         else if (!strcmp(a, "--fork-share")) O.fshare = atof(ARG());
-        else if (!strcmp(a, "--timeout")) O.timeout = atoi(ARG());
+        else if (!strcmp(a, "--timeout")) O.timeout = atoi(ARG()), timeout_set = 1;
         else if (!strcmp(a, "--keep")) O.keep = 1;
         else if (!strcmp(a, "--no-emu")) O.no_emu = 1;
         else if (!strcmp(a, "--bind-all")) O.bindall = 1, O.mode = "bind-all";
         else if (!strcmp(a, "--ckpt")) O.ckpt = atoi(ARG());
         else if (!strcmp(a, "--probes")) O.probes = 1;
         else if (!strcmp(a, "--partial")) O.partial = 1;
+        else if (!strcmp(a, "--every")) O.every = atoi(ARG());
         else if (!strcmp(a, "--ignore")) O.ignore = ARG();
         else if (!strcmp(a, "--rerun-cap")) O.rerun_cap = atoi(ARG());
         else if (!strcmp(a, "--fresh")) O.fresh = atof(ARG());
@@ -2177,6 +2240,8 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "mutant")) {
         if (np != 2 || !O.lib || !O.dat)
             usage();
+        if (!timeout_set) /* each game's own: 10 s plus 30 times its recorded time, not certify's 900 s per worker */
+            O.timeout = 0;
         return mutant_run(pos[0], pos[1], record, order);
     }
     if (!strcmp(cmd, "cmpkey")) {

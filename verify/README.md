@@ -272,7 +272,17 @@ would catch going wrong.
   library plays as the engine does, and the quick tier certifies that first.
 - `phv mutant` records every game's per-key hashes once, and which mutant sites each game reaches. Each mutant then replays
   only the games that reach it, and stops at the first key that differs from the record. `certify.sh` confirms that
-  difference on that game.
+  difference on that game, judged by its verdict on the game (`stock PASS`/`FAIL`): a one-game run has no room for its
+  planted controls, so its overall result says nothing about the game.
+- Replays digest the whole state every 16 keys and at a game's end (`mutate.py run --every N`; 1 digests it at every key).
+  At the keys between, they compare the RNG, the message, the hero's position and turn, and the buffers the digest
+  compares, and call the probes only where the state is digested.
+  - The state digest is most of a replay's cost: 15.9 us a key against the game's own 3.1 us.
+  - A recording shard plays 4-7 times faster: default 16.8 -> 2.3 s, bind-all 18.1 -> 4.5 s, checkpoint and probes
+    40.5 -> 6.6 s.
+  - A 400-mutant sample (cap 100, three modes) ran in 181 s instead of 1,208 s. With both runs judged by the game's verdict,
+    their verdicts agree on every mutant.
+  - A hung mutant times out after 10 s plus 30 times its game's recorded time, not certify's 900 s.
 - `RUN/report.md` gives the score per file and lists the surviving mutants.
 
 **`fuzz.sh TREE RUN [--jobs N] [--games N]`** generates games that reach changed code no corpus game reaches.
