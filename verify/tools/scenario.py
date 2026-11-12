@@ -36,12 +36,28 @@ OPTIONS = ('OPTIONS=name:Agent,role:{role},race:random,gender:random,align:rando
 ROLES = 'Arc Bar Cav Hea Kni Mon Pri Ran Rog Sam Tou Val Wiz'.split()
 
 
+def merge_options(base, extra):
+    """BASE's OPTIONS line with EXTRA's options in place of the same names (NetHack warns about a repeated option, with a
+    --More-- before the hero exists)"""
+    if not extra:
+        return base
+    head, opts = base.split('=', 1)
+    def key(t):
+        n = t.split(':', 1)[0].lstrip('!')
+        return n[2:] if n.startswith('no') and n[2:] in ('bones', 'cmdassist', 'legacy', 'sparkle', 'autopickup') else n
+    out = {key(t): t for t in opts.split(',')}
+    for t in extra.split(','):
+        out[key(t)] = t
+    return head + '=' + ','.join(out.values())
+
+
 class Game:
-    def __init__(self, lib, seed, role, bones=False, strs=True):
-        """strs=False leaves inv_strs unbound, as the trainer does: the scripts then find items by letter only"""
+    def __init__(self, lib, seed, role, bones=False, strs=True, extra=''):
+        """strs=False leaves inv_strs unbound, as the trainer does: the scripts then find items by letter only; extra: more
+        options after the defaults (later settings win)"""
         self.lib, self.seed, self.keys = lib, seed, []
         self.bind = BIND if strs else BIND[:9] + '0' + BIND[10:]
-        self.rc = OPTIONS.format(role=role, bones='!nobones' if bones else 'nobones')
+        self.rc = merge_options(OPTIONS.format(role=role, bones='!nobones' if bones else 'nobones'), extra)
         fd, self.rcpath = tempfile.mkstemp(suffix='.nhrc')
         os.write(fd, (self.rc + '\n').encode()), os.close(fd)
         self.b = {n: (C.c_char * sz)() for n, sz in (('glyphs', ROWS * COLS * 2), ('blstats', BL * 8), ('message', MSG),
@@ -537,6 +553,90 @@ def fumbling(g, r):
 fumbling.strs = False  # the replayed export skips doname's names only when inv_strs is unbound
 SCENARIOS['fumbling'] = fumbling
 
+BOOL_OPTS = ('acoustics autodescribe autodig autoopen autopickup autoquiver checkpoint cmdassist confirm dark_room extmenu fixinv '
+             'force_invmenu help herecmd_menu hilite_pet hilite_pile implicit_uncursed lit_corridor lootabc mention_walls menucolors '
+             'menu_objsyms pickup_thrown pushweapon rest_on_space safe_pet showexp showrace showscore silent sortpack sparkle '
+             'standout time tombstone travel verbose whatis_menu whatis_moveskip').split()
+
+
+def options_set(r):
+    """a random option set: boolean toggles and compound values that change play or its interface"""
+    o = [('!' if r.random() < 0.5 else '') + b for b in r.sample(BOOL_OPTS, r.randint(5, 20))]
+    o += ['pickup_types:' + ''.join(r.sample('$?!/="+[%)(*`0_', r.randint(1, 7))),
+          'pickup_burden:' + r.choice(['unencumbered', 'burdened', 'stressed', 'strained', 'overtaxed', 'overloaded']),
+          'runmode:' + r.choice(['teleport', 'run', 'walk', 'crawl']), 'sortloot:' + r.choice(['full', 'loot', 'none']),
+          'pile_limit:' + str(r.choice([0, 1, 2, 5, 10])), 'pettype:' + r.choice(['cat', 'dog', 'horse', 'none']),
+          r.choice(['dogname', 'catname', 'horsename']) + ':' + r.choice(['Rex', 'Fido', 'Spot']),
+          'fruit:' + r.choice(['kumquat', 'durian', 'mango']), 'number_pad:' + r.choice(['0', '1', '2', '3', '4', '-1']),
+          'paranoid_confirmation:' + r.choice(['Confirm quit', 'pray', 'die attack', 'wand-break Remove', 'Were-change']),
+          'menustyle:' + r.choice(['traditional', 'combination', 'partial', 'full'])]
+    r.shuffle(o)
+    return ','.join(o)
+
+
+def options(g, r):
+    """play under a random option set (options_set): option parsing, and each option's effect on play"""
+    for w in r.sample(['dagger', '20 arrows', 'apple', 'potion of water', 'scroll of light', 'ring of adornment', 'wand of light',
+                       '100 gold pieces', 'gem', 'tin'], r.randint(0, 4)):
+        g.wish(w)
+    g.wander(r.randint(300, 1000), r)
+
+
+options.opts = options_set
+SCENARIOS['options'] = options
+
+
+def writing(g, r):
+    """a magic marker on blank scrolls and spellbooks: known types, unknown ones, made-up names (dowrite)"""
+    g.wish(r.choice(['magic marker', 'magic marker (0:99)', 'magic marker (0:15)', 'cursed magic marker']))
+    for _ in range(r.randint(1, 4)):
+        g.wish(r.choice(['3 scrolls of blank paper', 'scroll of blank paper', 'spellbook of blank paper', '2 blessed scrolls of blank paper']))
+    for w in r.sample(['scroll of identify', 'scroll of enchant armor', 'spellbook of force bolt', 'scroll of mail'], r.randint(0, 2)):
+        g.wish(w)  # known types: wishing names them
+    for _ in range(r.randint(2, 6)):
+        what = r.choice(['identify', 'enchant armor', 'remove curse', 'genocide', 'charging', 'mail', 'scare monster',
+                         'blank paper', 'force bolt', 'magic missile', 'Book of the Dead', 'fireball', 'xyzzy', 'teleportation',
+                         'amnesia', 'stinking cloud', 'light', 'gold detection', 'create monster', 'sleep', 'healing'])
+        g.use('a', 'marker', then=[('blank',), what])
+
+
+def polypile(g, r):
+    """a varied pile underfoot zapped with polymorph (poly_obj on each object, polypiled together)"""
+    pile = ['5 daggers', 'long sword', 'leather armor', 'ring of conflict', 'amulet of life saving', 'potion of healing',
+            'scroll of identify', 'spellbook of sleep', 'wand of light', 'pick-axe', 'statue of a newt', 'figurine of a dog',
+            '3 gray stones', 'tin of spinach', 'egg', 'magic marker', 'ruby', '5 worthless pieces of glass', 'flint stone',
+            'candle', 'iron chain', 'credit card', 'crystal ball', 'unicorn horn', 'blindfold', 'saddle', 'leash', 'heavy iron ball',
+            'cursed bag of holding', 'chest', 'tin opener', 'lump of royal jelly', 'cream pie', 'dwarvish mithril-coat',
+            'Grayswandir', 'Orb of Detection', 'amulet of change', 'ring of polymorph', 'wand of wishing', 'magic lamp']
+    for w in r.sample(pile, r.randint(5, 14)):
+        g.wish(w)
+        g.use('d', w.split()[-1].rstrip('s'))
+    for _ in range(r.randint(1, 3)):
+        g.wish(r.choice(['wand of polymorph', 'blessed wand of polymorph']))
+        g.use('z', 'wand', 'polymorph', then=['>'])
+
+
+def charging2(g, r):
+    """scrolls of charging on every kind of chargeable object, blessed, uncursed and cursed, some while confused"""
+    items = ['crystal ball', 'bag of tricks', 'horn of plenty', 'magic flute', 'frost horn', 'fire horn', 'bell of opening',
+             'expensive camera', 'tinning kit', 'oil lamp', 'magic lamp', 'brass lantern', 'can of grease', 'magic harp',
+             'drum of earthquake', 'wand of wishing', 'wand of digging', 'wand of create monster', 'ring of protection',
+             'ring of gain strength', 'ring of adornment', 'ring of increase accuracy', 'magic marker', 'wand of opening',
+             'wand of secret door detection', 'wand of enlightenment', 'cursed wand of striking', 'blessed horn of plenty']
+    for w in r.sample(items, r.randint(3, 7)):
+        g.wish(w)
+    for _ in range(r.randint(2, 6)):
+        g.wish(f'{r.choice(["blessed", "uncursed", "cursed"])} scroll of charging')
+        if r.random() < 0.2:
+            g.wish('cursed potion of confusion')
+            g.use('q', 'potion', 'confusion')
+        target = r.choice([('ball',), ('bag',), ('horn',), ('flute',), ('bell',), ('camera',), ('kit',), ('lamp',), ('lantern',),
+                           ('grease',), ('harp',), ('drum',), ('wand',), ('ring',), ('marker',)])
+        g.use('r', 'scroll', 'charging', then=[target])
+
+
+SCENARIOS.update({'writing': writing, 'polypile': polypile, 'charging2': charging2})
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -556,8 +656,10 @@ def main():
             r = random.Random(o.seed * 1000003 + i * 7919 + zlib.crc32(name.encode()))
             seed = r.getrandbits(48)
             try:
-                g = Game(lib, seed, r.choice(ROLES), bones=(name == 'bones'), strs=getattr(SCENARIOS[name], 'strs', True))
-                SCENARIOS[name](g, r)
+                f = SCENARIOS[name]
+                g = Game(lib, seed, r.choice(ROLES), bones=(name == 'bones'), strs=getattr(f, 'strs', True),
+                         extra=f.opts(r) if hasattr(f, 'opts') else '')
+                f(g, r)
                 if not g.done:
                     g.wander(r.randint(50, 300), r)
                 g.save(os.path.join(o.out, f'{name}_{o.seed:03d}_{i:03d}.keys'))
