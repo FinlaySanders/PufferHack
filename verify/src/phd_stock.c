@@ -182,3 +182,102 @@ int phs_text(const struct phs_in *in, FILE *f)
     phd_text(&st, b, f);
     return 0;
 }
+
+/* --status-ref: the status values stock shows when its status line is on, kept from stock's own state while it plays the log's
+   !status_updates game. The driver sends stock's bot() and timebot() here first. A bot() round flushes (update_blstats: every
+   value read anew) when a field the line shows changed since the last round, on a full redraw (botlx) or on the game's first
+   round; timebot() flushes with the time; a fill refreshes x, y and the time unless the hero is between levels. Carrying
+   capacity is read without weight_cap()'s float_vs_flight() refresh, which only the status line would run (README, D5). */
+#include "nleobs.h"
+struct sr_line {
+    char title[80], lev[80];
+    long v[24];
+};
+static struct sr_line sr_prev;
+static long sr_bl[NLE_BLSTATS_SIZE], sr_cond;
+static int sr_first = 1, sr_rnd;
+
+void phs_status_reset(void)
+{
+    memset(sr_bl, 0, sizeof sr_bl);
+    memset(&sr_prev, 0, sizeof sr_prev);
+    sr_cond = 0, sr_first = 1, sr_rnd = 0;
+}
+
+static int sr_capacity(void)
+{
+    long bl = BLevitation, bf = BFlying;
+    boolean botl = context.botl;
+    int cap = near_capacity();
+    BLevitation = bl, BFlying = bf, context.botl = botl;
+    return cap;
+}
+
+static long sr_condition(void)
+{
+    long c = 0;
+    c |= Stoned ? BL_MASK_STONE : 0, c |= Slimed ? BL_MASK_SLIME : 0, c |= Strangled ? BL_MASK_STRNGL : 0;
+    c |= Sick && (u.usick_type & SICK_VOMITABLE) ? BL_MASK_FOODPOIS : 0;
+    c |= Sick && (u.usick_type & SICK_NONVOMITABLE) ? BL_MASK_TERMILL : 0;
+    c |= Blind ? BL_MASK_BLIND : 0, c |= Deaf ? BL_MASK_DEAF : 0, c |= Stunned ? BL_MASK_STUN : 0;
+    c |= Confusion ? BL_MASK_CONF : 0, c |= Hallucination ? BL_MASK_HALLU : 0;
+    c |= Levitation ? BL_MASK_LEV : 0, c |= Flying ? BL_MASK_FLY : 0, c |= u.usteed ? BL_MASK_RIDE : 0;
+    return c;
+}
+
+static void sr_flush(void)
+{
+    int hp = Upolyd ? u.mh : u.uhp, hpmax = Upolyd ? u.mhmax : u.uhpmax;
+    long *b = sr_bl;
+    b[NLE_BL_X] = u.ux - 1, b[NLE_BL_Y] = u.uy, b[NLE_BL_STR25] = ACURRSTR, b[NLE_BL_STR125] = ACURR(A_STR);
+    b[NLE_BL_DEX] = ACURR(A_DEX), b[NLE_BL_CON] = ACURR(A_CON), b[NLE_BL_INT] = ACURR(A_INT), b[NLE_BL_WIS] = ACURR(A_WIS);
+    b[NLE_BL_CHA] = ACURR(A_CHA), b[NLE_BL_SCORE] = botl_score(), b[NLE_BL_HP] = min(max(hp, 0), 9999);
+    b[NLE_BL_HPMAX] = min(hpmax, 9999), b[NLE_BL_DEPTH] = depth(&u.uz), b[NLE_BL_GOLD] = money_cnt(invent);
+    b[NLE_BL_ENE] = min(u.uen, 9999), b[NLE_BL_ENEMAX] = min(u.uenmax, 9999), b[NLE_BL_AC] = u.uac;
+    b[NLE_BL_HD] = Upolyd ? (int) mons[u.umonnum].mlevel : 0, b[NLE_BL_XP] = u.ulevel, b[NLE_BL_EXP] = u.uexp;
+    b[NLE_BL_TIME] = moves, b[NLE_BL_HUNGER] = u.uhs, b[NLE_BL_CAP] = sr_capacity(), b[NLE_BL_DNUM] = u.uz.dnum;
+    b[NLE_BL_DLEVEL] = u.uz.dlevel, b[NLE_BL_CONDITION] = sr_cond, b[NLE_BL_ALIGN] = u.ualign.type;
+}
+
+/* stock's bot() (round 0) or timebot() (round 1) is about to run */
+void phs_status_round(int timebot)
+{
+    if (timebot) {
+        if (flags.time)
+            sr_prev.v[17] = moves, sr_flush();
+        return;
+    }
+    if (u.uhp == -1 || !youmonst.data)
+        return;
+    struct sr_line l;
+    long money = money_cnt(invent);
+    memset(&l, 0, sizeof l);
+    snprintf(l.title, sizeof l.title, "%s|%s", plname,
+             Upolyd ? mons[u.umonnum].mname : rank_of(u.ulevel, Role_switch, flags.female));
+    (void) describe_level(l.lev);
+    long *v = l.v;
+    v[0] = ACURR(A_STR), v[1] = ACURR(A_DEX), v[2] = ACURR(A_CON), v[3] = ACURR(A_INT), v[4] = ACURR(A_WIS);
+    v[5] = ACURR(A_CHA), v[6] = u.ualign.type, v[7] = flags.showscore ? botl_score() : 0;
+    v[8] = min(max(Upolyd ? u.mh : u.uhp, 0), 9999), v[9] = min(Upolyd ? u.mhmax : u.uhpmax, 9999);
+    v[10] = min(max(money, 0L), 999999L), v[11] = min(u.uen, 9999), v[12] = min(u.uenmax, 9999), v[13] = u.uac;
+    v[14] = Upolyd ? (int) mons[u.umonnum].mlevel : 0, v[15] = !Upolyd ? u.ulevel : 0;
+    v[16] = flags.showexp && !Upolyd ? u.uexp : 0, v[17] = flags.time ? moves : 0, v[18] = u.uhs;
+    v[19] = sr_capacity(), v[20] = sr_condition();
+    int all = sr_first || context.rndencode != sr_rnd;
+    sr_rnd = context.rndencode;
+    if (all || context.botlx || memcmp(&l, &sr_prev, sizeof l)) {
+        sr_cond = v[20];
+        sr_flush();
+    }
+    sr_prev = l, sr_first = 0;
+}
+
+/* the status values a fill shows now; in_normal_game 0: stock's zeros stand */
+void phs_status_fill(long *bl, int in_normal_game)
+{
+    if (!in_normal_game)
+        return;
+    if (!u.dz)
+        sr_bl[NLE_BL_X] = u.ux - 1, sr_bl[NLE_BL_Y] = u.uy, sr_bl[NLE_BL_TIME] = moves;
+    memcpy(bl, sr_bl, sizeof sr_bl);
+}

@@ -82,6 +82,8 @@ static struct {
     int jobs, fjobs, timeout, keep, no_emu, bindall, rerun_cap;
     int ckpt, probes;               /* engine side: --ckpt N transplants a checkpoint every N keys, --probes calls every probe */
     int partial;                    /* engine side: --partial fills as the trainer does (partial fills, then nle_obs_refresh) */
+    int status_ref, status_check;   /* stock side: --status-ref shows the adapter's status-line reference in blstats (the log's own
+                                       options kept); --status-check compares that reference with stock's own blstats */
     int every;                      /* phv mutant --every N: the state line every N keys and at the end, else the digest line
                                        and the bound buffers' bytes (record and compare must agree) */
     double fshare, fresh;
@@ -693,6 +695,20 @@ static struct tm *fake_localtime(const time_t *t)
     tmv.tm_yday = tmv.tm_mon * 30 + tmv.tm_mday;
     return &tmv;
 }
+/* --status-ref / --status-check: stock's bot() and timebot() reach the adapter's status reference first */
+static void (*s_bot_real)(void), (*s_timebot_real)(void), (*s_round)(int), (*s_sreset)(void), (*s_sfill)(long *, int);
+static void sr_bot(void)
+{
+    if (s_round)
+        s_round(0);
+    s_bot_real();
+}
+static void sr_timebot(void)
+{
+    if (s_round)
+        s_round(1);
+    s_timebot_real();
+}
 static int patch_got(void)
 {
     struct link_map *lm = NULL;
@@ -722,10 +738,18 @@ static int patch_got(void)
                 continue;
             const char *name = strtab + symtab[ELF64_R_SYM(r[i].r_info)].st_name;
             void *fn = !strcmp(name, "time") ? (void *) fake_time : !strcmp(name, "localtime") ? (void *) fake_localtime : NULL;
-            if (!fn)
+            int sr = (O.status_ref || O.status_check) && (!strcmp(name, "bot") || !strcmp(name, "timebot"));
+            if (!fn && !sr)
                 continue;
             void **slot = (void **) (lm->l_addr + r[i].r_offset);
             mprotect((void *) ((unsigned long) slot & ~(page - 1)), page, PROT_READ | PROT_WRITE);
+            if (sr) {
+                if (name[0] == 'b')
+                    s_bot_real = *slot, *slot = (void *) sr_bot;
+                else
+                    s_timebot_real = *slot, *slot = (void *) sr_timebot;
+                continue;
+            }
             *slot = fn;
             n++;
         }
@@ -798,6 +822,13 @@ static int stock_load(void)
         return -1;
     }
     s_dig = dlsym(dh, "phs_digest");
+    if (O.status_ref || O.status_check) {
+        s_round = dlsym(dh, "phs_status_round"), s_sreset = dlsym(dh, "phs_status_reset"), s_sfill = dlsym(dh, "phs_status_fill");
+        if (!s_round || !s_sreset || !s_sfill || !s_bot_real || !s_timebot_real) {
+            fprintf(stderr, "phv: --status-ref needs phs_status_* in %s and bot/timebot GOT slots in the stock library\n", O.sdig);
+            return -1;
+        }
+    }
     s_txt = dlsym(dh, "phs_text");
     s_id = dlsym(dh, "phs_id");
     s_aid = dlsym(dh, "phs_adapter_id");
@@ -815,6 +846,26 @@ static void *salloc(int on, size_t n)
 }
 
 /* one game on stock, in a process of its own (the caller forks) */
+/* after stock's start and every key: --status-ref writes the reference into stock's blstats; --status-check reports where it
+   differs from what stock's own status line filled */
+static void sr_apply(const char *log, int key, sobs_t *o)
+{
+    if (!s_sfill || !o->blstats)
+        return;
+    if (O.status_ref) {
+        s_sfill(o->blstats, o->in_normal_game);
+        return;
+    }
+    long ref[27];
+    memcpy(ref, o->blstats, sizeof ref);
+    s_sfill(ref, o->in_normal_game);
+    for (int f = 0; f < 27; f++)
+        if (ref[f] != o->blstats[f]) {
+            fprintf(stderr, "STATUSREF %s key %d field %d ref %ld stock %ld\n", log, key, f, ref[f], o->blstats[f]);
+            break;
+        }
+}
+
 static int stock_game(const char *log, struct rec *r, int pkfd, long text_at, FILE *tf)
 {
     static sset_t s;
@@ -881,7 +932,10 @@ static int stock_game(const char *log, struct rec *r, int pkfd, long text_at, FI
     in.inv_bind = (K.bind[17] == '1' ? 1 : 0) | (K.bind[18] == '1' ? 2 : 0); /* as the fork side binds them */
     uint64_t v[PHD_NCOMP], t0 = now_ns();
     struct pk pk;
+    if (s_sreset)
+        s_sreset();
     void *c = s_start(&o, NULL, &sd, &s);
+    sr_apply(log, -1, &o);
     in.done = o.done, in.in_normal_game = o.in_normal_game;
     uint64_t a = __rdtsc();
     s_dig(&in, PHD_STATE, (unsigned long long *) v);
@@ -900,6 +954,7 @@ static int stock_game(const char *log, struct rec *r, int pkfd, long text_at, FI
         o.action = K.keys[i];
         a = __rdtsc();
         c = s_step(c, &o);
+        sr_apply(log, i, &o);
         uint64_t m = __rdtsc();
         int st = !o.done;
         in.done = o.done, in.in_normal_game = o.in_normal_game;
@@ -2185,6 +2240,8 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--probes")) O.probes = 1;
         else if (!strcmp(a, "--partial")) O.partial = 1;
         else if (!strcmp(a, "--every")) O.every = atoi(ARG());
+        else if (!strcmp(a, "--status-ref")) O.status_ref = 1;
+        else if (!strcmp(a, "--status-check")) O.status_check = 1;
         else if (!strcmp(a, "--ignore")) O.ignore = ARG();
         else if (!strcmp(a, "--rerun-cap")) O.rerun_cap = atoi(ARG());
         else if (!strcmp(a, "--fresh")) O.fresh = atof(ARG());

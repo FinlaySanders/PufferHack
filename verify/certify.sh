@@ -4,6 +4,7 @@
 #            [--controls N] [--rerun-cap N] [--fresh FRACTION] [--urandom-fixed] [--phv NAME] [--ref-any] [--no-hash] [--keep]
 #            [--ckpt N] [--probes] [--partial] (engine side: a checkpoint transplant every N keys, every probe after every key,
 #            the trainer's partial fills with nle_obs_refresh after every key)
+#            [--status-ref] (bind-all: blstats compared with the adapter's status-line reference instead of skipped)
 #            [--stock-digest SO] [--refs FILE] [--known FILE] [--aborts FILE] (pin files other than this checkout's are noted)
 # The digest-first stock differential (README.md): every game of SPEC on the engine library (LIBDIR/libpufferhack.so, which exports
 # ph_digest; game data LIBDIR/dat) and on untouched stock NLE 0.9.0 (stock/build.sh's reference), one process per core on each
@@ -76,7 +77,7 @@ fi
 
 SPEC=; LIB=; DAT=; REF=$V/stock/build/ref/libnethack.so; SDAT=$V/stock/build/ref/nethackdir; SDIG=$BIN/phd_stock.so; MODE=default
 JOBS=$(nproc); FJ=; OUT=; CONTROLS=3; HASH=1; KEEP=; CAP=500; FRESH=0.005; REFS=$V/refs.toml; ABORTS=$V/stock/aborts.tsv
-KNOWN=$V/known.tsv; PHV=phv; REFANY=0; URAND=0; ENGX=
+KNOWN=$V/known.tsv; PHV=phv; REFANY=0; URAND=0; ENGX=; SREF=0
 while [ $# -gt 0 ]; do case $1 in
   --corpus) SPEC=$2; shift 2;; --ref) REF=$2; shift 2;; --lib) LIB=$2; shift 2;; --dat) DAT=$2; shift 2;;
   --stock-dat) SDAT=$2; shift 2;; --stock-digest) SDIG=$2; shift 2;; --bind-all) MODE=bind-all; shift;;
@@ -85,6 +86,7 @@ while [ $# -gt 0 ]; do case $1 in
   --known) KNOWN=$2; shift 2;; --phv) PHV=$2; shift 2;; --ref-any) REFANY=1; shift;; --urandom-fixed) URAND=1; shift;;
   --no-hash) HASH=0; shift;; --keep) KEEP=--keep; shift;;
   --ckpt) ENGX="$ENGX --ckpt $2"; shift 2;; --probes) ENGX="$ENGX --probes"; shift;; --partial) ENGX="$ENGX --partial"; shift;;
+  --status-ref) SREF=1; shift;;
   *) echo "certify.sh: unknown argument $1" >&2; exit 2;; esac; done
 [ -n "$SPEC" ] && [ -n "$LIB" ] || { echo "usage: certify.sh --corpus SPEC --lib LIBDIR ... | certify.sh quick|full LIBDIR (see the header)" >&2; exit 2; }
 [ -n "${PHV_FAULT+x}${PHV_POKE+x}" ] && { echo "certify.sh: PHV_FAULT / PHV_POKE are set in the environment; controls are planted by this script only" >&2; exit 2; }
@@ -179,7 +181,8 @@ say "env     ${ENVL:-none of NH_* NLE_* PHV_* LD_PRELOAD LD_LIBRARY_PATH MALLOC_
 say "digest  PASS one definition on both sides, the pinned one (ph_digest id $FID, stock adapter $AID)"
 
 # 3. both sides, compare, reruns
-EXTRA=; [ $MODE = bind-all ] && EXTRA="--bind-all --ignore obs.bl"; [ -n "$FJ" ] && EXTRA="$EXTRA --fork-jobs $FJ"
+BA="--bind-all --ignore obs.bl"; [ $SREF = 1 ] && BA="--bind-all --status-ref"
+EXTRA=; [ $MODE = bind-all ] && EXTRA="$BA"; [ -n "$FJ" ] && EXTRA="$EXTRA --fork-jobs $FJ"
 "$P" certify "$OUT/games.tsv" "$OUT" --lib "$LIB" --dat "$DAT" --ref "$REF" --stock-dat "$SDAT" --stock-digest "$SDIG" \
   --jobs "$JOBS" --rerun-cap "$CAP" --fresh "$FRESH" $EXTRA $ENGX $KEEP 2> "$OUT/phv.log" > "$OUT/phv.out"; RC=$?
 [ $RC = 0 ] || fail "stock   FAIL phv exited $RC ($OUT/phv.log)"
@@ -202,7 +205,7 @@ if [ "$CONTROLS" -gt 0 ]; then
     awk -F'\t' '{print $2"\t"$3"\t0"}' "$OUT/controls.tsv" > "$OUT/controls_games.tsv"
     "$P" certify "$OUT/controls_games.tsv" "$OUT/controls" --lib "$LIB" --dat "$DAT" --ref "$REF" --stock-dat "$SDAT" \
       --stock-digest "$SDIG" --jobs $((CONTROLS * 4 < JOBS ? CONTROLS * 4 : JOBS)) --fresh 0 --fault "$F" --poke "$K" --poke-lib "$PL" \
-      $([ $MODE = bind-all ] && echo "--bind-all --ignore obs.bl") $ENGX > /dev/null 2> "$OUT/controls.log"
+      $([ $MODE = bind-all ] && echo "$BA") $ENGX > /dev/null 2> "$OUT/controls.log"
     python3 -I "$V/tools/controls.py" check "$OUT" | tee -a "$OUT/summary.txt"; CRC=$?
   fi
 fi

@@ -150,19 +150,19 @@ The corpora are evidence about the engine; a run's own games can be certified ou
 (`include/ph_keylog.h`: open the log with the game's settings and observation before `nle_start`, log each action passed to
 `nle_step`, close it after the game) leaves a directory of key logs, about a byte a key.
 `certify_run.sh LOGDIR LIBDIR [--jobs N] [--out DIR]` replays every one on the engine and on stock NLE in the trainer's mode
-(partial fills with a refresh after every key, every probe after every key) and writes `OUT/CERT.txt`: the libraries, the
-digest ids, the games and keys, and two passes:
-- **run:** the logs' own options on both sides. Under the trainer's `!status_updates` stock fills no status line, so
-  blstats are not compared in this pass.
-- **status:** stock with its status line on, blstats compared; a game whose play depends on that option (D5) differs here
-  by construction and is identical in the run pass.
+(partial fills with a refresh after every key, every probe after every key), with the logs' own options on both sides, and
+writes `OUT/CERT.txt`: the libraries, the digest ids, the games and keys, the verdict. Under the trainer's `!status_updates`
+stock fills no status line, so blstats are compared with the stock adapter's status reference (`certify.sh --status-ref`):
+what stock's status line would show, kept from stock's own state at its `bot()` and `timebot()` calls (routed through its
+GOT) with botl.c's flush rule, without the line's side effects. Checked against stock's own status line: equal at every key
+of all 19,453 corpus games (`phv --status-check` in default mode); the D5 games are identical with it.
 
 "CERTIFIED" means every observation, message, RNG draw and state the run's games produced is what stock NLE produces for
-the same keys, at every key, with the planted controls caught in both passes. A difference that never reaches the
+the same keys, at every key, with the planted controls caught. A difference that never reaches the
 observation, the probes or the state cannot have changed what the agent saw. Not certifiable from a log: a game started
 with a wizkit, or with an unseeded clock (`fix_moon_phase` and `time_seed_is_set` both set, as the trainer sets them).
 Throughput, probes after every key: the engine side about 12,000 keys a second per core (the probes are most of it),
-stock about 24,000. Both passes of a 10^9-key run take about 65 core-hours, about two hours on 32 threads.
+stock about 24,000. A 10^9-key run takes about 35 core-hours, about an hour on 32 threads.
 
 ## Reading a certificate
 

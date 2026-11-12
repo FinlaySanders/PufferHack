@@ -22,4 +22,4 @@ nhdat_sha256 = "cc8e7a7b3db370b503b2bd605bdea4bdfa875cc735906c855137242aee30e5c8
 # ph_digest_id of src/ph_digest.c + include/ph_digest.h, equal on the engine and the stock side
 id = "fda31b2dab6fcf81"
 # the stock adapter (src/phd_stock.c + src/appearance_canon.h)
-adapter_id = "0d36dd26288d4ee7"
+adapter_id = "bde2fa716543f6b7"
