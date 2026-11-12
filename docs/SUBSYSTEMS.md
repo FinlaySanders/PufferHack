@@ -180,10 +180,13 @@ stacks delivered 0.55-0.75x of the sum of their separate gains.
    - A larger position cache does not help. In young play 58% of recalcs are at positions not yet seen at the current
      vision epoch. A 64-entry cache would catch another 12% of calls, about 1% of young time, and would add about 16 KB
      to each game's footprint.
-3. **Turn upkeep sweeps: mature 12%.** Distress and the allotment cost about 10 cycles per monster each. One fused pass,
-   with the allotment's draws applied in a second loop over an array, keeps stock's draw order: all distress draws come
-   before all allotment draws. It must fall back to stock when the monster list changes during the sweep (a gremlin
-   splitting in water). It is worth about 1-2% of mature play.
+3. **Turn upkeep sweeps: mature 12%.** Distress and the allotment cost about 10 cycles per monster each. Fusing them was
+   tried on 2026-11-12, and it was exact. Distress listed the monsters into the movers array, the allotment walked that
+   array, and the code fell back to stock whenever the monster list changed. The result:
+   - the allotment fell by 58 cycles per key, but distress rose by 32;
+   - net -0.1% of mature time, while instructions rose 0.9%.
+
+   The second walk was already cheap: its monsters are in L1 and prefetched.
 4. **Output: young 9%, mature 5%.** These are already cache pumps, so little is left to take.
 5. **The far act: mature 53%.** Exact rewrites of its instructions stopped paying in the engine campaigns. They cut
    instructions, but the act's time is stalls from the breadth of NetHack's rules: dependent tests, mispredicts, and a hot
@@ -199,6 +202,16 @@ Closed, with the measurements in the engine's history:
 - constant-divisor draws (already multiplies);
 - software prefetch of a game's state before its step (six variants, all neutral or slower: the step is miss-bound, and
   prefetches compete with its demand misses).
+- build-level variants on top of `make pgo` (2026-11-12, 8 loaded P-cores, PGO as the base):
+  - llvm-bolt layout from a callgrind profile: young 0.99-1.01, mature 1.01;
+  - single-partition LTO: instructions -0.2%, speed within noise;
+  - `-fipa-pta`: no change in instructions.
+
+  The version script that keeps everything but the API internal (`src/pufferhack.map`) is in the build. It shrank the
+  library by 11%, and its speed effect is within noise.
+- a larger vision position cache: 58% of young recalcs are at new positions, so it is worth about 1%;
+- an exact rewrite of the could-see scan's line checks: they are already branch-free and are 1.7% of young instructions,
+  so even a 3x faster check is worth only about 1-1.5% of young time.
 
 ## Adding a phase
 
