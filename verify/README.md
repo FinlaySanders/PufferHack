@@ -109,7 +109,7 @@ has one line per run and the tier's result. The tier passes when every run gives
 | `regress` | quick | `regress`, default mode, one engine process (`--fork-jobs 1`: a flag leaking from one game into the next shows) | PASS |
 | `regress_bindall` | quick | `regress` + `regress_bindall`, bind-all mode, one engine process | PASS |
 | `ci`, `ci_bindall` | quick | `ci+excluded`, both modes | PASS |
-| `ci_ckpt` | quick | `ci+excluded`, default mode, with a checkpoint transplant every 97 keys and every probe after every key (`--ckpt 97 --probes`): checkpoints and probes as the trainer uses them must not move the game | PASS |
+| `ci_ckpt` | quick | `ci+excluded`, default mode, with a checkpoint transplant every 97 keys and every probe after every key (`--ckpt 97 --probes`): checkpoints and probes must not move the game, and every probe must answer the same just before a checkpoint and just after it is loaded into a fresh game (a probe reads game state only) | PASS |
 | `ci_partial` | quick | `ci+excluded`, default mode, filled as the trainer fills (`--partial`): partial fills between keys, `nle_obs_refresh` after the start and after every key, so the refreshed observations must equal stock's | PASS |
 | `regress_ckpt`, `regress_ckpt_bindall` | quick | `regress_ckpt` + `regress_probe` with `--ckpt 97 --probes`, then `regress_ckpt` in bind-all mode, one engine process | PASS |
 | `urandom`, `urandom_bindall` | quick | `regress_urandom` with `build/urandom_fixed.so` preloaded: /dev/urandom reads as a fixed seed on both sides | PASS |

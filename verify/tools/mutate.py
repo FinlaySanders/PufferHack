@@ -597,8 +597,8 @@ def run(a):
                         say(f'mutant {k}: {m} {s[gi]} differs from the record but the verifier passes it ({why})')
                         order = order[order.index(gi) + 1:]
                         continue
-                    if p.returncode == 5:  # phv --ckpt: the checkpoint did not load, which the verifier reports as a difference
-                        return k, 'killed:ckptload', f'{m} shard {j} after {games} games'
+                    if p.returncode in (5, 6):  # phv --ckpt: the checkpoint did not load, or the probes changed across it
+                        return k, 'killed:ckptload' if p.returncode == 5 else 'killed:ckptprobe', f'{m} shard {j} after {games} games'
                     if p.returncode != 0:
                         return k, f'error:rc{p.returncode}', f'{m} shard {j}'
                     games += len(order)

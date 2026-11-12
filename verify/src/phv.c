@@ -298,6 +298,13 @@ static void mk_key(const uint64_t *v, int st)
    and continued there; the transplanted game must play on as stock does. */
 static long probe_sink;
 static int (*p_i0[16])(nle_ctx_t *);
+static uint64_t ph_mix(uint64_t h, const void *p, size_t n)
+{
+    const unsigned char *b = p;
+    for (size_t i = 0; i < n; i++)
+        h = (h ^ b[i]) * 0x100000001B3ULL;
+    return h;
+}
 static void *psym(const char *n)
 {
     void *f = dlsym(p_lib, n);
@@ -307,7 +314,7 @@ static void *psym(const char *n)
     }
     return f;
 }
-static void probe_all(nle_ctx_t *c, nle_obs *o)
+static uint64_t probe_all(nle_ctx_t *c, nle_obs *o, int refresh_obs)
 {
     static const char *const ints[] = { "nle_inside_shop", "nle_terrain_underfoot", "nle_food_underfoot", "nle_intrinsics",
                                         "nle_special_level", "nle_vanquished", "nle_spellprot", "nle_container_at",
@@ -335,23 +342,37 @@ static void probe_all(nle_ctx_t *c, nle_obs *o)
     static short path[512], ids[64];
     static signed char levs[64], fails[64];
     static char buf[256];
-    long acc = shop_price(c);
+    uint64_t hh = 0xcbf29ce484222325ULL;
+    long v = shop_price(c);
+    hh = ph_mix(hh, &v, sizeof v);
     for (int i = 0; i < (int) (sizeof ints / sizeof *ints); i++)
-        acc += p_i0[i](c);
-    weight(c, &ia, &ib);
+        v = p_i0[i](c), hh = ph_mix(hh, &v, sizeof v);
+    weight(c, &ia, &ib), hh = ph_mix(hh, &ia, sizeof ia), hh = ph_mix(hh, &ib, sizeof ib);
     for (int x = 0; x < 80; x++)
         for (int y = 0; y < 21; y++)
-            acc += peaceful_at(c, x, y);
-    for (int i = 0; i < 400; i += 7)
-        acc += mon_haz(c, i), mon_name(c, i, buf, sizeof buf);
+            v = peaceful_at(c, x, y), hh = ph_mix(hh, &v, sizeof v);
+    for (int i = 0; i < 400; i += 7) {
+        v = mon_haz(c, i), hh = ph_mix(hh, &v, sizeof v);
+        memset(buf, 0, sizeof buf), mon_name(c, i, buf, sizeof buf), hh = ph_mix(hh, buf, sizeof buf);
+    }
     for (int i = 0; i < 55; i++)
-        acc += throw_kind(c, i);
+        v = throw_kind(c, i), hh = ph_mix(hh, &v, sizeof v);
     for (int l = 'A'; l <= 'z'; l++)
-        acc += throw_fire_kind(c, l);
-    inv_probe(c, sc, sf, out), probe_state(c, out), killer_name(c, buf, sizeof buf), identity(c, &ia, &ib, &ic, &id);
-    acc += spells(c, ids, levs, fails, knows, 52) + path_drain(c, path, 256);
-    refresh(c, o);
-    probe_sink += acc;
+        v = throw_fire_kind(c, l), hh = ph_mix(hh, &v, sizeof v);
+    memset(sc, 0, sizeof sc), memset(sf, 0, sizeof sf), memset(out, 0, sizeof out);
+    inv_probe(c, sc, sf, out), hh = ph_mix(hh, sc, sizeof sc), hh = ph_mix(hh, sf, sizeof sf), hh = ph_mix(hh, out, sizeof out);
+    memset(out, 0, sizeof out), probe_state(c, out), hh = ph_mix(hh, out, sizeof out);
+    memset(buf, 0, sizeof buf), killer_name(c, buf, sizeof buf), hh = ph_mix(hh, buf, sizeof buf);
+    identity(c, &ia, &ib, &ic, &id), hh = ph_mix(hh, &ia, sizeof ia), hh = ph_mix(hh, &ib, sizeof ib);
+    hh = ph_mix(hh, &ic, sizeof ic), hh = ph_mix(hh, &id, sizeof id);
+    memset(ids, 0, sizeof ids), memset(levs, 0, sizeof levs), memset(fails, 0, sizeof fails), memset(knows, 0, sizeof knows);
+    v = spells(c, ids, levs, fails, knows, 52), hh = ph_mix(hh, &v, sizeof v), hh = ph_mix(hh, ids, sizeof ids);
+    hh = ph_mix(hh, levs, sizeof levs), hh = ph_mix(hh, fails, sizeof fails), hh = ph_mix(hh, knows, sizeof knows);
+    memset(path, 0, sizeof path), v = path_drain(c, path, 256), hh = ph_mix(hh, &v, sizeof v), hh = ph_mix(hh, path, sizeof path);
+    if (refresh_obs)
+        refresh(c, o);
+    probe_sink += (long) hh;
+    return hh;
 }
 
 static struct hackdir H2[2];
@@ -371,6 +392,7 @@ static nle_ctx_t *ckpt_transplant(nle_ctx_t *c, int i, const nle_settings *s)
     if (!ck)
         return c;
     ck_due = 0;
+    uint64_t before = O.probes ? probe_all(c, &FO, 0) : 0; /* the probes read game state only: a checkpoint carries it all */
     static nle_settings s2;
     s2 = *s;
     ck_flip ^= 1;
@@ -398,7 +420,12 @@ static nle_ctx_t *ckpt_transplant(nle_ctx_t *c, int i, const nle_settings *s)
         _exit(5);
     }
     f_end(c);
-    return refresh(c2, &FO);
+    c2 = refresh(c2, &FO);
+    if (O.probes && probe_all(c2, &FO, 0) != before) {
+        fprintf(stderr, "phv: --ckpt --probes: the probes answer differently after the checkpoint of key %d is loaded\n", i);
+        _exit(6);
+    }
+    return c2;
 }
 
 /* one game on the engine: perkey fd >= 0 writes per-key records; text_at >= -1 writes the text state at that key */
@@ -497,7 +524,7 @@ static int fork_game(const char *log, struct rec *r, int pkfd, long text_at, FIL
             m_setkey((unsigned) i + 1);
         c = f_step(c, &FO);
         if (O.probes && !FO.done)
-            probe_all(c, &FO);
+            probe_all(c, &FO, 1);
         if (O.ckpt > 0 && !FO.done)
             c = ckpt_transplant(c, i, &s);
         if (O.partial && !FO.done) { /* the trainer's step end: one full fill after the keys' partial ones */
