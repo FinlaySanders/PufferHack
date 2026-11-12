@@ -391,11 +391,14 @@ int main(int argc, char **argv)
             found++;
             if (npool < cap)
                 at[npool] = -1, pool[npool++] = strdup(p);
-        } else if (WIFSIGNALED(st)) { /* a panic or a crash: its keys up to the end, for certification against stock */
+        } else if (WIFSIGNALED(st) || (WIFEXITED(st) && WEXITSTATUS(st) == 86)) {
+            /* a panic or a crash, or on the check build a cache that disagrees with stock's state (exit 86): its keys up to
+               the end, for certification against stock */
             crashes++;
             snprintf(p, sizeof p, "%s/crash/z%lu_%05d.keys", out, seed, gi);
             write_log(p, par, gseed, wizard);
-            printf("CRASH %s signal %d keys %d parent %s\n", p, WTERMSIG(st), ngk, par ? par : "-");
+            printf("CRASH %s %s %d keys %d parent %s\n", p, WIFSIGNALED(st) ? "signal" : "exit", WIFSIGNALED(st) ? WTERMSIG(st) : 86, ngk,
+                   par ? par : "-");
         }
     }
     snprintf(p, sizeof p, "/dev/shm/phfuzz_%d", (int) getpid());
