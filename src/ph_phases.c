@@ -11,7 +11,8 @@ static const char *const ph_name[] = { "turn loop (the rest)", "  movement allot
     "hero command (rhack, domove)", "messages (vpline)", "monster movement (movemon)", "  one monster's turn (dochugw, dochug)",
     "  far fast path (dochug_fast)", "  monster move (m_move)", "  pet move (dog_move)", "  candidate squares (mfndpos)",
     "  attacks on the hero (mattacku)", "monster distress (mcalcdistress)", "timers (nh_timeout)", "regions (run_regions)",
-    "sounds (dosounds)", "monster sight (see_monsters)", "vision (vision_recalc)", "  update loop (in-sight bits, newsym)", "light sources (do_light_sources)",
+    "sounds (dosounds)", "monster sight (see_monsters)", "vision (vision_recalc)", "  could-see scans (view_from)",
+    "  update loop (in-sight bits, newsym)", "light sources (do_light_sources)",
     "searching (dosearch0)", "status line (bot, timebot)", "map flush (flush_screen)", "overview (recalc_mapseen)",
     "observation fill (fill_obs)", "game start (the rest)", "  options (initoptions)", "  dungeon layout (init_dungeons)",
     "  object shuffle (init_objects)", "  character (role_init, u_init)", "level change (goto_level)",
@@ -113,7 +114,8 @@ ph_table(int w, double x, double y, const char *title)
     n += !n;
     fprintf(stderr, "PH_PHASES %s: %llu keys, %llu game starts, %.0f cycles and %.1f core draws per key (net of the timer)\n",
             title, n, starts, tot / n, dr / n);
-    fprintf(stderr, "PH_PHASES %-42s %7s %10s %10s %10s %8s %10s\n", "phase (exclusive)", "share", "cyc/key", "calls/key", "cyc/call",
+    fprintf(stderr, "PH_PHASES %-42s %7s %10s %10s %10s %8s %10s\n", "phase (exclusive)", "share", "cyc/key", "calls/key",
+            "cyc/call",
             "draws/key", "cyc/start");
     for (int p = 0; p < PH_CAL; p++)
         if (ph_calls[w][p] || ph_cyc[w][p])
@@ -127,7 +129,8 @@ ph_phases_report(void)
 {
     double x, y;
     ph_calibrate(&x, &y);
-    fprintf(stderr, "PH_PHASES the timer costs %.0f cycles per call in the phase and %.0f in its caller (subtracted below)\n", x, y);
+    fprintf(stderr, "PH_PHASES the timer costs %.0f cycles per call in the phase and %.0f in its caller (subtracted below)\n", x,
+            y);
     ph_table(1, x, y, "timed window");
     ph_table(0, x, y, "outside the window (starts, ends, untimed replay)");
 }

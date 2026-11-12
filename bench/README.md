@@ -36,7 +36,7 @@ It passes the quick tier.
 
 Where the time goes (`attribute.sh`, trainer fills, 37 games per core):
 - mature: monsters 47%, game rules 19%, RNG 11%, vision 10%, observations 4%. `isaac64_update`, the RNG's buffer refill,
-  takes 7%.
+  takes 7%. It is at its floor: about 1.7 ns per draw, or 430 ns per 256-word refill. Stock fixes the number of draws.
 - young: monsters 28%, game rules 21%, vision 20%, RNG 7%, observations 6%.
 
 Every run plays the same keys and turns. An A/A comparison (one build against itself, 3 rounds) gave B/A 1.016, with the

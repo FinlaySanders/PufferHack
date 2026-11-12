@@ -2624,6 +2624,7 @@ int range;                    /* 0 if unlimited */
 void FDECL((*func), (int, int, genericptr_t));
 genericptr_t arg;
 {
+    PH_SCOPE(PH_VIEW);
     register int i;
     char *rowp;
     int nrow, left, right, left_row, right_row;
@@ -3096,6 +3097,7 @@ int range;          /* 0 if unlimited */
 void FDECL((*func), (int, int, genericptr_t));
 genericptr_t arg;
 {
+    PH_SCOPE(PH_VIEW);
     register int i; /* loop counter */
     char *rowp;     /* optimization for setting could_see */
     int nrow;       /* the next row */
