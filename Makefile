@@ -175,3 +175,5 @@ test: all
 	$(CC) -O1 -Iinclude -Isrc/third_party/fcontext/include -Itests -o $(BUILD)/test/ckpt_history tests/ckpt_history.c -L$(BUILD) -lpufferhack \
 	  -Wl,-rpath,$(abspath $(BUILD))
 	$(BUILD)/test/ckpt_history $(BUILD)/test/hack
+	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/ckpt_diff tests/ckpt_diff.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
+	$(BUILD)/test/ckpt_diff $(abspath $(BUILD))/dat

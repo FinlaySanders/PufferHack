@@ -11,6 +11,9 @@
 - `latebind.c`: observation buffers bound after the first step show what stock would, or are refused.
 - `ckpt_save.c`: saving a checkpoint leaves the saving game unchanged.
 - `ckpt_history.c`: a loaded game shows the saving game's `^P` message history.
+- `ckpt_diff.c`: through the public API, `ph_ckpt_diff` finds no difference between two saves of one moment, nor between a
+  checkpoint and a fresh game that loaded it and saved again, and finds one a key later; the loaded game then plays 200 keys
+  as the original does.
 - `ckptopts.c`: a checkpoint loads only into a game started with the same options.
 
 The tests of engine internals use the engine's own interface through `engine.h`; programs use `include/pufferhack.h`.
