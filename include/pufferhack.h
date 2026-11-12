@@ -83,7 +83,9 @@ typedef struct ph_obs {
 typedef struct ph_config {
     const char *data_dir;       /* game data, only read; many games can share it (default: this build's build/dat) */
     const char *var_dir;        /* writable files (record, logfile, xlogfile, saves, bones): NULL gives each game a
-                                   private directory removed by ph_end; set it to keep the record across games */
+                                   private directory removed by ph_end; set it to keep the record across games. It must
+                                   hold record, logfile, xlogfile and perm (empty files will do) and a save/ directory,
+                                   as a fresh copy of build/dat does: NetHack writes only to files that exist */
     const char *options;        /* NetHack options, "name:Agent,role:Val,..." (NETHACKOPTIONS format); default: NLE's
                                    options and character (name:Agent-mon-hum-neu-mal) */
     const char *options_file;   /* or a NetHack options file, which replaces options when set */

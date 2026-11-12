@@ -15,6 +15,14 @@
   checkpoint and a fresh game that loaded it and saved again, and finds one a key later; the loaded game then plays 200 keys
   as the original does.
 - `ckptopts.c`: a checkpoint loads only into a game started with the same options.
+- `config.c`: each `ph_config` field through the public API. It covers:
+  - the seeds, and `ph_get_seed` with reseed;
+  - an options string against the same options in a file;
+  - `var_dir`, with the game logs and without them (`skip_gamelogs`);
+  - the private directory a game without `var_dir` gets and loses at `ph_end`;
+  - the wizard-mode `wizkit`;
+  - `spawn_monsters` and `underfoot_glyphs`;
+  - the seeded clock's moon.
 
 The tests of engine internals use the engine's own interface through `engine.h`; programs use `include/pufferhack.h`.
 Exactness against stock NLE is checked by `verify/` (see its README).

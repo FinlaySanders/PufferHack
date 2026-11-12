@@ -327,6 +327,12 @@ used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100
 - **Unreached:** 1,467. Of these, 309 sit in preprocessor branches this build does not compile, such as the non-AVX2
   kernels. `mutate.py compiled` finds them by preprocessing each mutated file with the build's own command, and
   `mutate.sh` runs it after the build.
+- **API layer:** `mutate.py tests TREE OUT --only IDS` runs the `tests/` programs against each mutant, the way `make test`
+  checks them. That covers code the corpora cannot reach, such as `ph_start`'s configuration, the private directory, and
+  the checkpoint comparison. Of the 568 API-layer mutants that no corpus game caught:
+  - the programs caught 108;
+  - with `config.c` and `make test`'s leftover-directory and data-directory checks added, they caught 145;
+  - `ph_start` went from 8 of 30 to 24.
 
 **Wizard-mode scenarios** (`tools/scenario.py LIBDIR OUTDIR [--games N] [--only NAME,...] [--seed N]`).
 - **How a scenario works:** each is a short script over the public C API (ctypes, standard library only). It sets a game up

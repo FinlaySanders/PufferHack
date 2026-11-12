@@ -430,6 +430,76 @@ def compiled(tree):
     print(f'{len(ids)} mutant sites compiled, in {len(files)} files')
 
 
+TESTS = [  # tests/ programs over the public API, as the Makefile's test target runs them (rndargs compiles rnd.c itself: not here)
+    ('smoke', ['-Wall'], lambda d: [f'{d}/dat', f'{d}/nhrc']),
+    ('badoptions', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack', f'{d}/badrc']),
+    ('teardown', ['-Wno-format-truncation', '-Isrc/third_party/fcontext/include', '-Iverify/src'],
+     lambda d: [f'{d}/dat', d, 'tests/teardown.keys']),
+    ('caches', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack', f'{d}/hackB', d]),
+    ('latebind', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack']),
+    ('ckptopts', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack']),
+    ('ckpt_save', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack']),
+    ('ckpt_history', ['-Isrc/third_party/fcontext/include', '-Itests'], lambda d: [f'{d}/hack']),
+    ('ckpt_diff', ['-Wall'], lambda d: [f'{d}/dat']),
+    ('config', ['-Wall'], lambda d: [f'{d}/dat', f'{d}/cfg']),
+]
+
+
+def tests(a):
+    """mutate.py tests TREE OUT --only IDS|@FILE [--jobs N]: the tests/ programs against each mutant of the schemata build
+    (PH_MUT=k), each in a fresh copy of the game data; a mutant is killed when any program fails or runs over 30 s.
+    Writes OUT/tests.tsv"""
+    import argparse, concurrent.futures as cf, tempfile
+    ap = argparse.ArgumentParser(prog='mutate.py tests')
+    ap.add_argument('tree'), ap.add_argument('out'), ap.add_argument('--only', required=True)
+    ap.add_argument('--jobs', type=int, default=os.cpu_count())
+    o = ap.parse_args(a)
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    lib = os.path.join(os.path.abspath(o.tree), 'build')
+    os.makedirs(o.out, exist_ok=True)
+    bins = os.path.join(os.path.abspath(o.out), 'bin')
+    os.makedirs(bins, exist_ok=True)
+    for name, flags, _ in TESTS:
+        subprocess.run(['gcc', '-O1', '-Iinclude'] + flags + ['-o', os.path.join(bins, name), f'tests/{name}.c', f'-L{lib}',
+                        '-lpufferhack', f'-Wl,-rpath,{lib}'], cwd=root, check=True, capture_output=True)
+    ids = [int(x) for x in (open(o.only[1:]).read().split() if o.only.startswith('@') else o.only.split(','))]
+    rc_ok = 'OPTIONS=name:Agent,role:Val,race:human,gender:female,align:neutral,!autopickup,nobones,nolegacy,disclose:-i -a -v -g -c -o\n'
+    rc_bad = 'OPTIONS=name:Agent,role:Val,race:human,gender:female,align:neutral,nosuchoption\n'
+    def listing(p):  # every file under P with its size and content hash
+        out = []
+        for r, _, fs in os.walk(p):
+            out += [(os.path.relpath(os.path.join(r, f), p), hashlib.sha1(open(os.path.join(r, f), 'rb').read()).hexdigest())
+                    for f in sorted(fs)]
+        return sorted(out)
+    dat0 = listing(os.path.join(lib, 'dat'))
+    def one(k):
+        with tempfile.TemporaryDirectory(dir='/dev/shm') as d:
+            for sub in ('dat', 'hack', 'hackB'):
+                shutil.copytree(os.path.join(lib, 'dat'), os.path.join(d, sub), symlinks=True)
+            os.mkdir(os.path.join(d, 'cfg'))
+            open(os.path.join(d, 'nhrc'), 'w').write(rc_ok), open(os.path.join(d, 'badrc'), 'w').write(rc_bad)
+            env = dict(os.environ, PH_MUT=str(k), TMPDIR=d)
+            for name, _, args in TESTS:
+                try:
+                    r = subprocess.run([os.path.join(bins, name)] + args(d), cwd=root, env=env, capture_output=True, timeout=30)
+                except subprocess.TimeoutExpired:
+                    return k, f'killed:{name}:timeout'
+                if r.returncode != 0:
+                    return k, f'killed:{name}:rc{r.returncode}'
+                # make test's own checks: the shared data directory unchanged, no private game directory left behind
+                if name == 'smoke' and listing(os.path.join(d, 'dat')) != dat0:
+                    return k, 'killed:smoke:datadir'
+                if any(e.startswith('pufferhack-') for e in os.listdir(d)):
+                    return k, f'killed:{name}:leftover'
+        return k, 'survived'
+    with open(os.path.join(o.out, 'tests.tsv'), 'w') as f, cf.ThreadPoolExecutor(o.jobs) as ex:
+        res = list(ex.map(one, ids))
+        for k, v in res:
+            f.write(f'{k}\t{v}\n')
+    n = sum(1 for _, v in res if v.startswith('killed'))
+    print(f'{n} of {len(res)} mutants killed by the tests/ programs')
+
+
 def report(run):
     muts = {}
     for l in open(os.path.join(run, 'mutants.tsv')).read().split('\n')[1:]:
@@ -668,6 +738,8 @@ if __name__ == '__main__':
         sys.exit(0 if drop_from_log(a[1], a[2]) else 1)
     elif a[:1] == ['run']:
         run(a[1:])
+    elif a[:1] == ['tests']:
+        tests(a[1:])
     elif a[:1] == ['compiled'] and len(a) == 2:
         compiled(a[1])
     elif a[:1] == ['report'] and len(a) == 2:

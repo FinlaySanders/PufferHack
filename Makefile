@@ -185,3 +185,5 @@ test: all
 	$(BUILD)/test/ckpt_history $(BUILD)/test/hack
 	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/ckpt_diff tests/ckpt_diff.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
 	$(BUILD)/test/ckpt_diff $(abspath $(BUILD))/dat
+	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/config tests/config.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
+	rm -rf $(BUILD)/test/config.d && mkdir -p $(BUILD)/test/config.d && $(BUILD)/test/config $(abspath $(BUILD))/dat $(BUILD)/test/config.d
