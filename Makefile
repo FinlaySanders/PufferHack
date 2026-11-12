@@ -51,9 +51,10 @@ lib: $(BUILD)/libpufferhack.so
 data: $(BUILD)/dat/nhdat
 
 # '+' hands make's jobserver to the LTO link (else -flto=auto runs one job per hardware thread)
-$(BUILD)/libpufferhack.so: $(OBJS) $(TPLIBS)
+$(BUILD)/libpufferhack.so: $(OBJS) $(TPLIBS) src/pufferhack.map
 	+$(CXX) -fPIC $(CXXFLAGS) $(LTOFLAGS) -Wl,-Bsymbolic-functions -Wl,--wrap=malloc -Wl,--wrap=free -Wl,--wrap=calloc \
-	  -Wl,--wrap=realloc -shared -Wl,-soname,libpufferhack.so -o $@ $(OBJS) -lm $(TPLIBS)
+	  -Wl,--wrap=realloc -shared -Wl,-soname,libpufferhack.so -Wl,--version-script=src/pufferhack.map -o $@ $(OBJS) \
+	  -lm $(TPLIBS)
 
 # three archives in CMake's order: the same members and link as its build
 $(O)/libfcontext.a: $(FCOBJS)

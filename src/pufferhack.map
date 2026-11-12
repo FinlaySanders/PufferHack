@@ -1,0 +1,9 @@
+/* the library's exports: the public API (ph_*), the engine entry points PufferLib and the verifier use (nle_*), and the
+   verifier's checkpoint, RNG and poke hooks (with nh_cur, the game context pointer its fault injector reads); everything
+   else stays internal, so link-time optimisation sees the whole engine */
+{
+  global:
+    ph_*; nle_*; nh_ckpt_*; nh_cur; isaac64_*; phv_*;
+  local:
+    *;
+};
