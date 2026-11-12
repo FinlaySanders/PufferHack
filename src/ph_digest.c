@@ -319,9 +319,18 @@ struct phd_probe {
     int inshop, terr, food, cont, intr, spec, vanq, sprot, wt, cap, role, race, gend, algn;
     int wield, lnc, disco, land, medusa, castb, nspell;
     int stray; /* a probe left the context pointer changed (fork side; never on stock's) */
+    unsigned char slot_class[55], slot_flags[55], throw_kind[55], fire_kind['z' - 'A' + 1];
+    int inv[8], state[4], haz[NUMMONS];
+    uint64_t names, killer; /* hashes of every species name and of the killer's name */
     int spell[MAXSPELL][3]; /* id, level, retention (the fail rate has no stock entry point: percent_success is static) */
     uint64_t peace[(COLNO * ROWNO + 63) / 64]; /* bit x * ROWNO + y: a peaceful or tame monster at (x, y) */
 };
+static uint64_t phd_str(uint64_t h, const char *t)
+{
+    for (; *t; t++)
+        h = (h ^ (unsigned char) *t) * 0x100000001B3ULL;
+    return (h ^ 0xff) * 0x100000001B3ULL;
+}
 #ifndef PHD_STOCK
 long nle_shop_price(nle_ctx_t *);
 int nle_inside_shop(nle_ctx_t *), nle_terrain_underfoot(nle_ctx_t *), nle_food_underfoot(nle_ctx_t *),
@@ -331,6 +340,9 @@ void nle_weight(nle_ctx_t *, int *, int *), nle_identity(nle_ctx_t *, int *, int
 int nle_wield_class(nle_ctx_t *), nle_lnc_bits(nle_ctx_t *), nle_discoveries(nle_ctx_t *), nle_landmarks(nle_ctx_t *),
     nle_killed_medusa(nle_ctx_t *), nle_cast_blocked(nle_ctx_t *),
     nle_spells(nle_ctx_t *, short *, signed char *, signed char *, int *, int);
+int nle_mon_haz(nle_ctx_t *, int), nle_throw_kind(nle_ctx_t *, int), nle_throw_fire_kind(nle_ctx_t *, int);
+void nle_mon_name(nle_ctx_t *, int, char *, int), nle_inv_probe(nle_ctx_t *, unsigned char *, unsigned char *, int *),
+    nle_probe_state(nle_ctx_t *, int *), nle_killer_name(nle_ctx_t *, char *, int);
 
 static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
 {
@@ -361,6 +373,22 @@ static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
         PHD_P(p->nspell = nle_spells(g, ids, levs, fails, knows, MAXSPELL));
         for (int i = 0; i < p->nspell; i++)
             p->spell[i][0] = ids[i], p->spell[i][1] = levs[i], p->spell[i][2] = knows[i];
+    }
+    PHD_P(nle_inv_probe(g, p->slot_class, p->slot_flags, p->inv)), PHD_P(nle_probe_state(g, p->state));
+    for (int i = 0; i < 55; i++)
+        PHD_P(p->throw_kind[i] = (unsigned char) nle_throw_kind(g, i));
+    for (int l = 'A'; l <= 'z'; l++)
+        PHD_P(p->fire_kind[l - 'A'] = (unsigned char) nle_throw_fire_kind(g, l));
+    p->names = 0xcbf29ce484222325ULL;
+    for (int i = 0; i < NUMMONS; i++) {
+        char nm[64];
+        PHD_P(p->haz[i] = nle_mon_haz(g, i)), PHD_P(nle_mon_name(g, i, nm, sizeof nm));
+        p->names = phd_str(p->names, nm);
+    }
+    {
+        char kn[256];
+        PHD_P(nle_killer_name(g, kn, sizeof kn));
+        p->killer = phd_str(0xcbf29ce484222325ULL, kn);
     }
 #undef PHD_P
     nh_cur = keep;
@@ -486,6 +514,70 @@ static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
     for (int i = 0; i < MAXSPELL && spl_book[i].sp_id != NO_SPELL; i++, p->nspell++)
         p->spell[i][0] = spl_book[i].sp_id, p->spell[i][1] = spl_book[i].sp_lev,
         p->spell[i][2] = spl_book[i].sp_know > 0 ? spl_book[i].sp_know : 0;
+    /* the inventory census: per slot its class and flags (1 ammo, 2 launcher skill, 4 food, 8 weapon, 16 wielded, 32 known
+       cursed), then the launcher bits, the wielded type and class, whether a carried weapon outdamages the wielded one, and
+       the counts of weapons, food, known-cursed and unidentified objects */
+    {
+        int i = 0, wsd = uwep && uwep->oclass == WEAPON_CLASS ? (int) objects[uwep->otyp].oc_wsdam : -1;
+        for (struct obj *o = invent; o && i < 55; o = o->nobj, i++) {
+            int f = 0;
+            p->slot_class[i] = (unsigned char) o->oclass;
+            f |= is_ammo(o) ? 1 : 0;
+            f |= o->oclass == WEAPON_CLASS && objects[o->otyp].oc_skill >= P_BOW && objects[o->otyp].oc_skill <= P_CROSSBOW ? 2 : 0;
+            if (o->oclass == FOOD_CLASS)
+                f |= 4, p->inv[5]++;
+            if (o->oclass == WEAPON_CLASS) {
+                f |= 8, p->inv[4]++;
+                p->inv[3] |= o != uwep && (int) objects[o->otyp].oc_wsdam > wsd;
+            }
+            f |= o == uwep ? 16 : 0;
+            if (o->bknown && o->cursed)
+                f |= 32, p->inv[6]++;
+            p->inv[7] += !objects[o->otyp].oc_name_known && !o->dknown;
+            p->slot_flags[i] = (unsigned char) f;
+        }
+        for (; i < 55; i++)
+            p->slot_class[i] = 255;
+        p->inv[0] = p->lnc, p->inv[1] = uwep ? (int) uwep->otyp : -1, p->inv[2] = uwep ? (int) uwep->oclass : -1;
+    }
+    /* prayer timeout, lycanthropy, the youngest corpse's age underfoot (-1 none), the sickness timer */
+    p->state[0] = (int) u.ublesscnt, p->state[1] = (int) u.ulycn, p->state[2] = -1;
+    for (struct obj *o = PHD_OBJ_AT(u.ux, u.uy); o; o = o->nexthere)
+        if (o->otyp == CORPSE && (p->state[2] < 0 || (int) (monstermoves - o->age) < p->state[2]))
+            p->state[2] = (int) (monstermoves - o->age);
+    p->state[3] = Sick ? (int) (u.uprops[SICK].intrinsic & TIMEOUT) : 0;
+    /* throws: by slot 0 nothing, 1 not ammo, 2 ammo without its wielded launcher, 3 ammo for it; by letter 0 none, 1 fired,
+       2 ammo thrown by hand, 3 not ammo */
+    {
+        int i = 0;
+        for (struct obj *o = invent; o && i < 55; o = o->nobj, i++)
+            p->throw_kind[i] = !is_ammo(o) ? 1 : uwep && ammo_and_launcher(o, uwep) ? 3 : 2;
+        for (struct obj *o = invent; o; o = o->nobj)
+            if (o->invlet >= 'A' && o->invlet <= 'z' && !p->fire_kind[o->invlet - 'A'])
+                p->fire_kind[o->invlet - 'A'] = is_ammo(o) ? (uwep && ammo_and_launcher(o, uwep) ? 1 : 2) : 3;
+    }
+    /* each species' hazards (1 passive damage or stoning, 2 engulfing, 4 exploding, 8 poison draining str, dex or con) and
+       name, and the killer's name */
+    p->names = 0xcbf29ce484222325ULL;
+    for (int i = 0; i < NUMMONS; i++) {
+        for (int a = 0; a < NATTK; a++) {
+            const struct attack *at = &mons[i].mattk[a];
+            p->haz[i] |= at->aatyp == AT_NONE && (at->damn || at->damd || at->adtyp == AD_STON) ? 1 : 0;
+            p->haz[i] |= at->aatyp == AT_ENGL ? 2 : 0;
+            p->haz[i] |= at->aatyp == AT_BOOM || at->aatyp == AT_EXPL ? 4 : 0;
+            p->haz[i] |= at->adtyp == AD_DRST || at->adtyp == AD_DRDX || at->adtyp == AD_DRCO ? 8 : 0;
+        }
+        char nm[64];
+        strncpy(nm, mons[i].mname, sizeof nm - 1);
+        nm[sizeof nm - 1] = 0;
+        p->names = phd_str(p->names, nm);
+    }
+    {
+        char kn[256];
+        strncpy(kn, killer.name, sizeof kn - 1);
+        kn[sizeof kn - 1] = 0;
+        p->killer = phd_str(0xcbf29ce484222325ULL, kn);
+    }
 }
 #endif
 
@@ -1418,6 +1510,31 @@ li_done:
             F32("id", p.spell[i][0]); F32("lev", p.spell[i][1]); F32("know", p.spell[i][2]);
             END();
         }
+        REC("p3");
+        for (i = 0; i < 8; i++)
+            F32("inv", p.inv[i]);
+        for (i = 0; i < 4; i++)
+            F32("st", p.state[i]);
+        F("names", p.names); F("killer", p.killer);
+        END();
+        for (i = 0; i < 55; i++)
+            if (p.slot_class[i] != 255 || p.slot_flags[i] || p.throw_kind[i]) {
+                RECI("pi", i);
+                F8("cls", p.slot_class[i]); F8("fl", p.slot_flags[i]); F8("thr", p.throw_kind[i]);
+                END();
+            }
+        for (i = 0; i <= 'z' - 'A'; i++)
+            if (p.fire_kind[i]) {
+                RECI("pf", i);
+                F8("k", p.fire_kind[i]);
+                END();
+            }
+        for (i = 0; i < NUMMONS; i++)
+            if (p.haz[i]) {
+                RECI("ph", i);
+                F8("h", p.haz[i]);
+                END();
+            }
         for (i = 0; i < (int) (sizeof p.peace / sizeof *p.peace); i++)
             if (p.peace[i]) {
                 RECI("pc", i);
