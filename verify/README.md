@@ -7,6 +7,7 @@ compares:
 - the message, the hero's position and the turn;
 - whether the game is over;
 - 24 sections of game state;
+- the probes: the engine's probe API against the same quantities computed from stock's state (below);
 - every observation buffer.
 
 A build passes only when every game is identical, or ends exactly as a pinned list says.
@@ -206,6 +207,12 @@ For every key of every game in the corpus, the two engines agree on all 46 diges
 - position and turn;
 - done;
 - the 24 state sections, pointer-free and packed at full field width;
+- the probe section, `probe`: on the engine side what the probe API answers (`nle_shop_price`, `nle_inside_shop`,
+  `nle_terrain_underfoot`, `nle_food_underfoot`, `nle_container_at`, `nle_intrinsics`, `nle_special_level`,
+  `nle_vanquished`, `nle_spellprot`, `nle_weight`, `nle_identity`, and `nle_peaceful_at` on every cell); on the stock side
+  the same quantities computed plainly from stock's state with stock's own functions (the shop bill through
+  `get_cost_of_shop_item`, the capacity through `weight_cap`, and so on), leaving stock's game as it found it. The engine's
+  fast paths and caches behind each probe are thereby compared with stock at every key;
 - every observation buffer bound in that mode.
 
 The exceptions are pinned: games the reference aborts on, and games `known.tsv` lists. A listed game passes only when its
@@ -231,9 +238,9 @@ caught, and every rerun reproduced the main run.
 - **Other differences from stock.** Deliberate differences of the engine's observations are emulated on the stock side and
   compared: the glyph handling in `src/phd_stock.c`. The engraving-underfoot channel (`internal[6]`) has no stock counterpart
   and is not compared.
-- **State the digest does not hash.** The per-key digest covers 24 state sections, both random streams, the messages and every
-  bound buffer, but not the #overview records' feature counts (the audit's gap 6). A difference there shows only when the
-  overview is displayed: the `overview` regression game checks it through `tty_chars` in bind-all mode.
+- **State the digest does not hash.** The per-key digest covers 24 state sections, the probes, both random streams, the
+  messages and every bound buffer, but not the #overview records' feature counts (the audit's gap 6). A difference there
+  shows only when the overview is displayed: the `overview` regression game checks it through `tty_chars` in bind-all mode.
 - **The stock side's environment.** The stock side runs with its clock pinned (`time` and `localtime`, from each game's seed)
   and a 256 KiB coroutine stack in place of stock's 64 KiB, which deep call chains overflow. The stock-diff harness ran it
   the same way.

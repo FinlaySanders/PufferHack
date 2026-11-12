@@ -4,15 +4,15 @@
 #define PH_DIGEST_H
 
 /* components, in record order: the per-key digest line (every key, the done key included) and the state line (the start and
-   every key the game is not done after): 24 snapshot sections and 16 bound observation buffers */
+   every key the game is not done after): 25 snapshot sections and 16 bound observation buffers */
 enum {
     PHD_CORE, PHD_DISP, PHD_MSG, PHD_XYT, PHD_DONE, PHD_KEY,
     PHD_SEC0,
-    PHD_OBS0 = PHD_SEC0 + 24,
+    PHD_OBS0 = PHD_SEC0 + 25,
     PHD_NCOMP = PHD_OBS0 + 16
 };
 #define PHD_NDIG PHD_SEC0 /* digest-line components */
-#define PHD_NSEC 24
+#define PHD_NSEC 25
 #define PHD_NOBS 16
 #define PHD_UNBOUND 0x756e626f756e64ULL /* an observation buffer the caller left unbound */
 

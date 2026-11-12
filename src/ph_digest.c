@@ -60,17 +60,19 @@ struct phd_statics {
     int *n_regions;
     boolean *artiexist;
     const struct isaac64_ctx *rng[2];
+    void *nle; /* the fork's game, for its probes (the stock side computes them from its own state) */
 };
 
 static const char *const phd_names[PHD_NCOMP] = {
     "core", "disp", "msg", "xyt", "done", "key",
     "u", "attr", "prop", "skill", "spell", "inv", "mon", "floor", "buried", "migr", "trap", "engr", "timer", "light", "region",
-    "cell", "vis", "room", "oc", "disco", "ctx", "lflags", "mv", "linfo",
+    "cell", "vis", "room", "oc", "disco", "ctx", "lflags", "mv", "linfo", "probe",
     "obs.gl", "obs.ch", "obs.co", "obs.sp", "obs.bl", "obs.msg", "obs.ps", "obs.in", "obs.ig", "obs.is", "obs.il", "obs.io",
     "obs.tc", "obs.tk", "obs.tu", "obs.mi"
 };
 enum { SDS_U, SDS_ATTR, SDS_PROP, SDS_SKILL, SDS_SPELL, SDS_INV, SDS_MON, SDS_FLOOR, SDS_BURIED, SDS_MIGR, SDS_TRAP, SDS_ENGR,
-       SDS_TIMER, SDS_LIGHT, SDS_REGION, SDS_CELL, SDS_VIS, SDS_ROOM, SDS_OC, SDS_DISCO, SDS_CTX, SDS_LFLAGS, SDS_MV, SDS_LINFO };
+       SDS_TIMER, SDS_LIGHT, SDS_REGION, SDS_CELL, SDS_VIS, SDS_ROOM, SDS_OC, SDS_DISCO, SDS_CTX, SDS_LFLAGS, SDS_MV, SDS_LINFO,
+       SDS_PROBE };
 static const unsigned phd_obs_size[PHD_NOBS] = PHD_OBS_SIZES;
 #define PHD_OBS_MAX (55 * 80)
 
@@ -309,6 +311,121 @@ static void phd_tbegi(struct phd_t *t, const char *tag, long i)
     fprintf(t->f, "%s %s%ld", phd_names[PHD_SEC0 + t->sec], tag, i);
 }
 
+/* the probe section: the fork's probe API (include/pufferhack.h) on the fork side, and on the stock side the same quantities
+   computed plainly from stock's state with stock's own functions, so the fork's fast paths and caches behind each probe are
+   compared with stock at every key; the stock side leaves its game exactly as it found it */
+struct phd_probe {
+    long shop;
+    int inshop, terr, food, cont, intr, spec, vanq, sprot, wt, cap, role, race, gend, algn;
+    uint64_t peace[(COLNO * ROWNO + 63) / 64]; /* bit x * ROWNO + y: a peaceful or tame monster at (x, y) */
+};
+#ifndef PHD_STOCK
+long nle_shop_price(nle_ctx_t *);
+int nle_inside_shop(nle_ctx_t *), nle_terrain_underfoot(nle_ctx_t *), nle_food_underfoot(nle_ctx_t *),
+    nle_container_at(nle_ctx_t *), nle_intrinsics(nle_ctx_t *), nle_special_level(nle_ctx_t *), nle_vanquished(nle_ctx_t *),
+    nle_spellprot(nle_ctx_t *), nle_peaceful_at(nle_ctx_t *, int, int);
+void nle_weight(nle_ctx_t *, int *, int *), nle_identity(nle_ctx_t *, int *, int *, int *, int *);
+
+static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
+{
+    nle_ctx_t *g = (nle_ctx_t *) st->nle;
+    memset(p, 0, sizeof *p);
+    p->shop = nle_shop_price(g), p->inshop = nle_inside_shop(g), p->terr = nle_terrain_underfoot(g);
+    p->food = nle_food_underfoot(g), p->cont = nle_container_at(g), p->intr = nle_intrinsics(g);
+    p->spec = nle_special_level(g), p->vanq = nle_vanquished(g), p->sprot = nle_spellprot(g);
+    nle_weight(g, &p->wt, &p->cap), nle_identity(g, &p->role, &p->race, &p->gend, &p->algn);
+    for (int x = 1; x < COLNO; x++)
+        for (int y = 0; y < ROWNO; y++)
+            if (nle_peaceful_at(g, x, y))
+                p->peace[(x * ROWNO + y) >> 6] |= 1ULL << ((x * ROWNO + y) & 63);
+}
+#else
+/* the asking price of the unpaid goods underfoot (-1 off shop goods or without a peaceful shopkeeper): the bill a peaceful
+   shopkeeper quotes, without a stale anger surcharge */
+static long phd_ref_shop(void)
+{
+    char rno = *in_rooms(u.ux, u.uy, SHOPBASE);
+    struct monst *shkp = rno >= ROOMOFFSET ? rooms[rno - ROOMOFFSET].resident : 0;
+    long price = -1L;
+    boolean sur;
+    if (!shkp || !has_eshk(shkp) || !shkp->mpeaceful)
+        return price;
+    sur = ESHK(shkp)->surcharge;
+    ESHK(shkp)->surcharge = FALSE;
+    if (shop_object(u.ux, u.uy)) {
+        price = 0L;
+        for (struct obj *o = PHD_OBJ_AT(u.ux, u.uy); o; o = o->nexthere) {
+            int nochrg = -1;
+            long cost;
+            if (o->oclass == COIN_CLASS)
+                continue;
+            cost = get_cost_of_shop_item(o, &nochrg);
+            if (nochrg == 0)
+                price += cost;
+        }
+    }
+    ESHK(shkp)->surcharge = sur;
+    return price;
+}
+
+/* the carried weight a player can total from the inventory text: coins by the hundred, corpses by species, other objects by
+   the type their displayed name or appearance names (containers empty, partly eaten food half) */
+static int phd_ref_weight(void)
+{
+    long w = 0;
+    for (struct obj *o = invent; o; o = o->nobj) {
+        long q = o->quan, base;
+        if (o->oclass == COIN_CLASS) {
+            w += (q + 50L) / 100L;
+            continue;
+        }
+        if (o->otyp == CORPSE && o->corpsenm >= 0)
+            base = mons[o->corpsenm].cwt;
+        else {
+            int known = objects[o->otyp].oc_name_known, d = objects[o->otyp].oc_descr_idx;
+            base = objects[o->dknown && known ? o->otyp : known ? d : nle_appearance_canon[d]].oc_weight;
+        }
+        base *= q;
+        if (o->oeaten)
+            base /= 2;
+        w += base;
+    }
+    return (int) w;
+}
+
+static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
+{
+    long bfly = BFlying, blev = BLevitation, elev = ELevitation;
+    boolean botl = context.botl;
+    (void) st;
+    memset(p, 0, sizeof *p);
+    p->shop = phd_ref_shop();
+    p->inshop = inside_shop(u.ux, u.uy) ? 1 : 0;
+    p->terr = back_to_glyph(u.ux, u.uy);
+    for (struct obj *o = PHD_OBJ_AT(u.ux, u.uy); o; o = o->nexthere) {
+        p->food |= o->oclass == FOOD_CLASS;
+        p->cont += Is_container(o) && !(o->cknown && !o->cobj) && !(o->lknown && o->olocked);
+    }
+    p->intr = (HPoison_resistance ? 1 : 0) | (HFire_resistance ? 2 : 0) | (HCold_resistance ? 4 : 0) | (HSleep_resistance ? 8 : 0)
+              | (HShock_resistance ? 16 : 0) | (HTelepat ? 32 : 0) | (HSee_invisible ? 64 : 0) | (HFast ? 128 : 0);
+    p->spec = (Is_medusa_level(&u.uz) ? 1 : 0) | (Is_stronghold(&u.uz) ? 2 : 0) | (In_sokoban(&u.uz) ? 4 : 0)
+              | (In_mines(&u.uz) ? 8 : 0) | (Is_valley(&u.uz) ? 16 : 0) | (In_hell(&u.uz) ? 32 : 0);
+    for (int i = 0; i < NUMMONS; i++)
+        p->vanq += (int) mvitals[i].died;
+    p->sprot = (int) u.uspellprot;
+    p->wt = phd_ref_weight();
+    p->cap = weight_cap(); /* it can toggle the levitation and flying bits and the status flag on its way: restored below */
+    BFlying = bfly, BLevitation = blev, ELevitation = elev, context.botl = botl;
+    p->role = flags.initrole, p->race = flags.initrace, p->gend = flags.initgend, p->algn = flags.initalign;
+    for (int x = 1; x < COLNO; x++)
+        for (int y = 0; y < ROWNO; y++) {
+            struct monst *m = m_at(x, y);
+            if (m && (m->mpeaceful || m->mtame))
+                p->peace[(x * ROWNO + y) >> 6] |= 1ULL << ((x * ROWNO + y) & 63);
+        }
+}
+#endif
+
 #define PHD_BODY 1
 #define PHD_TEXT 0
 #include "ph_digest.c"
@@ -505,6 +622,7 @@ ph_digest(nle_ctx_t *nle, const nle_obs *obs, unsigned mode, void *ws, unsigned 
 
     nh_cur = (struct nh_ctx *) nle->nh;
     phd_fork_statics(&st);
+    st.nle = nle;
     phd_fork_obs(obs, b, in9);
     phd_compute(&st, b, obs->message, obs->done, mode, (struct phd_ws *) ws, o);
     nh_cur = saved;
@@ -524,6 +642,7 @@ ph_digest_text(nle_ctx_t *nle, const nle_obs *obs, FILE *f)
 
     nh_cur = (struct nh_ctx *) nle->nh;
     phd_fork_statics(&st);
+    st.nle = nle;
     phd_fork_obs(obs, b, in9);
     phd_text(&st, b, f);
     nh_cur = saved;
@@ -1216,6 +1335,25 @@ mv_done:
 li_done:
     ;
 #endif
+    SEC(SDS_PROBE);
+    {
+        struct phd_probe p;
+        phd_probes(st, &p);
+        REC("p0");
+        F("shop", p.shop); F8("inshop", p.inshop); F32("terr", p.terr); F8("food", p.food); F32("cont", p.cont);
+        F32("intr", p.intr); F32("spec", p.spec); F32("vanq", p.vanq); F32("sprot", p.sprot);
+        END();
+        REC("p1");
+        F32("wt", p.wt); F32("cap", p.cap); F32("role", p.role); F32("race", p.race); F32("gend", p.gend); F32("algn", p.algn);
+        END();
+        for (i = 0; i < (int) (sizeof p.peace / sizeof *p.peace); i++)
+            if (p.peace[i]) {
+                RECI("pc", i);
+                F("w", p.peace[i]);
+                END();
+            }
+    }
+    SECEND();
 }
 #undef PHD_FN
 #undef SEC

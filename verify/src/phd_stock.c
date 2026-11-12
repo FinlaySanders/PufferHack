@@ -4,8 +4,8 @@
    glyph behaviours (stock-diff src/state_dump.c sd_obs_emulate, with the gem-twin fix): the emulated copies are digested, never
    written back into stock's buffers. */
 #define PHD_STOCK 1
+#include "appearance_canon.h" /* ahead of the digest: its probe section prices unidentified objects by appearance */
 #include PHD_SRC
-#include "appearance_canon.h"
 
 static int sd_shuffled(int glyph, int true_glyphs)
 {
@@ -126,6 +126,7 @@ static void phs_prepare(const struct phs_in *in, struct phd_statics *st, const v
     st->artiexist = (boolean *) in->st[6];
     st->rng[0] = (const struct isaac64_ctx *) in->rng[0];
     st->rng[1] = (const struct isaac64_ctx *) in->rng[1];
+    st->nle = NULL;
     for (int i = 0; i < PHD_NOBS; i++)
         b[i] = in->obs[i];
     if (in->obs[7]) {

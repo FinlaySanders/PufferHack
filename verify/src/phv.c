@@ -107,7 +107,7 @@ static const char *ph_comp_name(int c)
     static const char *const n[PHD_NCOMP] = {
         "core", "disp", "msg", "xyt", "done", "key",
         "u", "attr", "prop", "skill", "spell", "inv", "mon", "floor", "buried", "migr", "trap", "engr", "timer", "light", "region",
-        "cell", "vis", "room", "oc", "disco", "ctx", "lflags", "mv", "linfo",
+        "cell", "vis", "room", "oc", "disco", "ctx", "lflags", "mv", "linfo", "probe",
         "obs.gl", "obs.ch", "obs.co", "obs.sp", "obs.bl", "obs.msg", "obs.ps", "obs.in", "obs.ig", "obs.is", "obs.il", "obs.io",
         "obs.tc", "obs.tk", "obs.tu", "obs.mi"
     };
