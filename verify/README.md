@@ -277,7 +277,7 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
     (`API and engine loop`: 347); option and data-file variants the corpora never use (`infrastructure`: 418); and rare
     states.
 - **Unreached:** 1,550 (15.4%), down from 34% before checkpoint mode, partial mode, the load-time reach record and the
-  fuzzer's games. `overnight table` in the history lists them by function. The largest groups:
+  fuzzer's games. The largest groups:
   - save and restore of a player (`nle_save_player`, `nle_load_player`);
   - checkpoint comparison (`nle_ckpt_diff`);
   - `recharge`;
@@ -298,7 +298,7 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
 | API and engine loop | 1,323 | 563 | 118 | 98 | 22.0% |
 | RNG | 381 | 126 | 38 | 69 | 78.4% |
 
-**Fuzzer:** about 2.5M games in all, from fresh starts, recorded games and starts directed at unreached code. They kept 250
+**Fuzzer:** about 2M games in all, from fresh starts, recorded games and starts directed at unreached code. They kept 250
 games that reach new code. All play identically on stock, apart from the known difference D4. Every crash or panic among
 them (about 125) is a panic stock has too, at the same key.
 
