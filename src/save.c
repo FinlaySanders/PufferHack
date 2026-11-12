@@ -901,24 +901,6 @@ STATIC_OVL void
 def_bufoff(fd)
 int fd;
 {
-#ifdef UNIX
-    /* Short-flush instrumentation: if bufoff is called for an fd that is
-     * NOT the one currently buffered, def_bflush silently no-ops; any bytes
-     * still in bw_FILE's stdio buffer would then be dropped by the matching
-     * def_bclose's `nhclose(fd)` (which closes the raw fd without flushing
-     * the FILE*). This pairs with the exp_037 smoking gun: a level file
-     * exactly the writer's claimed size but missing the last record. */
-    if (fd != bw_fd && fd < NH_MEMFD_BASE) {
-        fprintf(stderr,
-                "DEF_BUFOFF_MISMATCH pid=%d hackdir=%s fd=%d bw_fd=%d "
-                "buffering=%d errno=%d (%s)\n",
-                current_nle_ctx ? hackpid : -1,
-                (current_nle_ctx && fqn_prefix[HACKPREFIX])
-                    ? fqn_prefix[HACKPREFIX] : "(null)",
-                fd, bw_fd, (int) buffering, errno, strerror(errno));
-        fflush(stderr);
-    }
-#endif
     def_bflush(fd);
     buffering = FALSE;
 }
