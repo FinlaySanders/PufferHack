@@ -49,6 +49,8 @@ static const char *wishes[] = {
     "spellbook of magic mapping", "candelabrum", "athame", "silver saber", "cursed two-handed sword", "3 daggers",
     "50 arrows", "bow", "aklys", "flail", "trident", "large box", "ice box", "chest", "credit card", "tin opener",
     "wand of make invisible", "potion of levitation", "ring of free action", "amulet of ESP", "spellbook of identify",
+    "blessed scroll of charging", "cursed scroll of charging", "3 blank scrolls", "blank spellbook", "wand of polymorph",
+    "potion of polymorph", "blessed scroll of remove curse", "cursed scroll of genocide", "scroll of taming",
 };
 static const char *monsters[] = {
     "", "jackal", "gnome lord", "floating eye", "cockatrice", "black light", "yellow light", "shopkeeper", "watchman",
@@ -114,6 +116,8 @@ static int policy_key(int wizard, queue_t *q, long *last_turn, int *stall)
             t = monsters[pick(N(monsters))];
         else if (strstr(m, "Become what") || strstr(m, "polymorph"))
             t = polys[pick(N(polys))];
+        else if (strstr(m, "write") || strstr(m, "type of scroll") || strstr(m, "kind of spell"))
+            t = (const char *[]){ "identify", "charging", "enchant weapon", "magic mapping", "force bolt", "blank" }[pick(6)];
         else if (pick(3))
             t = (const char *[]){ "Elbereth", "x", "foo", "a", "slime mold" }[pick(5)];
         else
@@ -124,6 +128,9 @@ static int policy_key(int wizard, queue_t *q, long *last_turn, int *stall)
         if (t[0] != 27)
             q->keys[q->n++] = '\r';
         key = q->keys[q->at++];
+    } else if (misc[0] && strstr((const char *) msg, "direction")) { /* a direction, the self and up/down included */
+        static const char dirs[] = "hjklyubn<>.";
+        key = pick(10) ? dirs[pick((int) sizeof dirs - 1)] : ESC;
     } else if (misc[0]) { /* y/n style prompt: one of the offered characters */
         const char *lb = strrchr((const char *) msg, '[');
         char choices[64] = "yn";

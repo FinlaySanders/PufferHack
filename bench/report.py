@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""report.py [LABEL]: bench/history.tsv as a table: per label, workload, games per core and fill mode, the median keys/s of its
-repetitions with their range, and against the previous label the ratio, marked when it lies outside both labels' ranges."""
+"""report.py [LABEL...] [--vs BASE]: bench/history.tsv as a table: per label, workload, games per core and fill mode, the median
+keys/s of its repetitions with their range, and the ratio against BASE (default: the previous label), marked when it lies
+outside both labels' ranges."""
 import collections, os, statistics, sys
 
 h = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'history.tsv')
@@ -11,12 +12,18 @@ for r in rows:
     if label not in order:
         order.append(label)
     cells[(label, w, int(g), mode or 'per-key')].append(float(keys))
-want = sys.argv[1:] or order
+args = sys.argv[1:]
+base = None
+if '--vs' in args:
+    i = args.index('--vs')
+    base = args[i + 1]
+    args = args[:i] + args[i + 2:]
+want = args or order
 print(f'{"label":24s} {"workload":8s} {"g/core":>6s} {"fills":8s} {"keys/s (median, range)":>32s} {"vs previous":>14s}')
 for li, label in enumerate(order):
     if label not in want:
         continue
-    prev = order[li - 1] if li else None
+    prev = base if base and base != label else (order[li - 1] if li else None)
     for (lb, w, g, mode), v in sorted(cells.items()):
         if lb != label:
             continue

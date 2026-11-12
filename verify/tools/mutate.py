@@ -12,6 +12,7 @@ the game reached it and is true only for the active mutant, so one build serves 
 import os, re, sys, json, shutil, subprocess, hashlib
 
 LIBDIRS = ['src', 'win/tty', 'win/rl']
+LIBFILE = lambda rel: rel.startswith(('src/', 'win/tty/')) and rel.endswith('.c') or rel == 'win/rl/winrl.cc'  # the Makefile's LIBSRC
 SKIP = {'src/ph_digest.c', 'src/ph_mut.c', 'src/ph_shadow.c'}  # the digest is the verifier's instrument, not the engine under test
 STOCKDIRS = ['src', 'sys/unix', 'sys/share', 'win/tty', 'win/rl', 'win/share']
 TYPEKW = set('''int char long short unsigned signed float double void struct union enum const static register volatile extern
@@ -363,7 +364,7 @@ def gen(root, stock, out, dropf):
     for d in LIBDIRS:
         for n in sorted(os.listdir(os.path.join(root, d))):
             rel = f'{d}/{n}'
-            if rel in SKIP or not re.search(r'\.(c|cc)$', n) or not os.path.isfile(os.path.join(root, rel)):
+            if rel in SKIP or not LIBFILE(rel) or not os.path.isfile(os.path.join(root, rel)):
                 continue
             lines, sp = changed_lines(os.path.join(root, rel), rel, stock)
             text = open(os.path.join(root, rel), errors='surrogateescape').read()
@@ -537,6 +538,11 @@ def run(a):
             b = open(os.path.join(d, 'reach.bin'), 'rb').read()
             for gi, k, fk in struct.iter_unpack('III', b):
                 reach.setdefault(k, {}).setdefault(m, []).append((fk, j, gi))
+            lp = os.path.join(d, 'reach_load.bin')  # sites run while the library loaded: every game of the shard depends on them
+            if os.path.exists(lp):
+                for (k,) in struct.iter_unpack('I', open(lp, 'rb').read()):
+                    hits = reach.setdefault(k, {}).setdefault(m, [])
+                    hits += [(0, j, gi) for gi in range(min(len(s), 50))]
     muts = [int(l.split('\t')[0]) for l in open(os.path.join(o.tree, 'mutants.tsv')).read().split('\n')[1:] if l]
     if o.only:
         muts = [int(x) for x in (open(o.only[1:]).read().split() if o.only.startswith('@') else o.only.split(','))]

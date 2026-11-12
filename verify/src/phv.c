@@ -1989,6 +1989,19 @@ static int mutant_run(const char *list, const char *dir, int record, const char 
             return 2;
         mk_mode = 1;
         long pos = 0;
+        if (m_n && m_reached) { /* the sites the library ran while it loaded, before any game: reach_load.bin */
+            int m = m_n();
+            const unsigned char *re = m_reached();
+            snprintf(p, sizeof p, "%s/reach_load.bin", dir);
+            FILE *lb = fopen(p, "w");
+            for (int k = 1; lb && k <= m; k++)
+                if (re[k]) {
+                    unsigned t = (unsigned) k;
+                    fwrite(&t, sizeof t, 1, lb);
+                }
+            if (lb)
+                fclose(lb);
+        }
         for (int gi = 0; gi < n; gi++) {
             memset(&r, 0, sizeof r);
             mk_c = 0, mk_pos = 0;
