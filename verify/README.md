@@ -80,14 +80,15 @@ on the engine: equal on every line stock wrote before it aborted.
 | `regress_bindall` | 1 | 1,802 | in the repository | `m_bare_35_fz`: bind-all mode only (see "What PASS does not cover") |
 | `regress_urandom` | 6 | 230 | in the repository | the seeding logs (reseed=1 games, their reseed=0 controls, the set_seed log); reseed=1 needs /dev/urandom pinned on both sides |
 | `regress_setseed`, `regress_pre`, `regress_ckpt`, `regress_probe` | 1, 3, 3, 1 | | in the repository | the special modes below |
-| `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | with `keys_fz3` below, the quick tier's `ci`; the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
+| `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | with `keys_fz3` and `keys_wiz` below, the quick tier's `ci`; the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
 | `keys_fz3` | 234 | 493,037 | `pufferhack-corpus-fuzz.tar.gz` (0.3 MB) | `fuzz.sh`'s games: each ran changed code no earlier game ran; part of `ci` |
-| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (10,554 games) is what the quick tier runs |
+| `keys_wiz` | 520 | 145,397 | `pufferhack-corpus-scenarios.tar.gz` (0.1 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, polymorph, altars, fountains, Excalibur, holy water, trapdoors, hiders, monsters with items, vision); part of `ci` |
+| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,074 games) is what the quick tier runs |
 | `keys_reach`, `keys_reach_r1` | 3,222 + 2,778 | 10,041,217 | `pufferhack-corpus-reach.tar.gz` (7 MB) | the reach audit's generated games: quests, Sokoban, Minetown, the Planes, artifacts, shops |
 | `keys_trained` | 1,995 | 17,659,805 | `pufferhack-corpus-trained.tar.gz` (7 MB) | games of a trained agent (champion policy, 1B steps), recorded through PufferLib's NetHack env |
 
 **How each log is checked.**
-- `corpora/regress.tsv` and each release manifest (`ci.tsv`, `reach.tsv`, `trained.tsv`, `fuzz.tsv`) give every log's sha256.
+- `corpora/regress.tsv` and each release manifest (`ci.tsv`, `reach.tsv`, `trained.tsv`, `fuzz.tsv`, `scenarios.tsv`) give every log's sha256.
 - `corpora/assets.tsv` pins each tarball's sha256 and its manifest's sha256.
 - `fetch.sh` checks all three levels before it keeps anything.
 - `certify.sh` checks the manifest and every log again on every run.
@@ -276,7 +277,7 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
   - The rest are of three kinds: probe and API return values, which stock has nothing to compare against
     (`API and engine loop`: 347); option and data-file variants the corpora never use (`infrastructure`: 418); and rare
     states.
-- **Unreached:** 1,550 (15.4%), down from 34% before checkpoint mode, partial mode, the load-time reach record and the
+- **Unreached:** 1,523 (15.2%; 1,550 before the scenarios), down from 34% before checkpoint mode, partial mode, the load-time reach record and the
   fuzzer's games. The largest groups:
   - save and restore of a player (`nle_save_player`, `nle_load_player`);
   - checkpoint comparison (`nle_ckpt_diff`);
@@ -297,6 +298,19 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
 | objects | 1,369 | 653 | 90 | 427 | 75.8% |
 | API and engine loop | 1,323 | 563 | 118 | 98 | 22.0% |
 | RNG | 381 | 126 | 38 | 69 | 78.4% |
+
+**Wizard-mode scenarios** (`tools/scenario.py LIBDIR OUTDIR [--games N] [--only NAME,...] [--seed N]`).
+- **How a scenario works:** each is a short script over the public C API (ctypes, standard library only). It sets a game up
+  with wizard-mode wishes, including terrain such as altars, fountains and traps. `^I ^I` identifies everything carried, so
+  items can be found by name. It then answers prompts, and a random tail plays on.
+- **Coverage:** the 14 scenarios aim at branches no other game reaches: charging, enchanting, object polymorph, altars and
+  sacrifice, fountains and Excalibur, holy water, trapdoors and holes, hiders zapping upward, eggs, monsters with items,
+  vision.
+- **Results:** their 520 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
+  few sites. The remaining unreached code is a long tail of single branches, one scenario at a time.
+- **Bones:** games that save bones are kept out of the corpora. Saving bones releases the level, and stock leaves the
+  released level's cells pointing at the freed objects. Its post-mortem state digest then reads freed memory (`o=2568771744`).
+  The engine clears the cells. Play is over by then, so nothing observable differs.
 
 **Fuzzer:** about 2M games in all, from fresh starts, recorded games and starts directed at unreached code. They kept 250
 games that reach new code. All play identically on stock, apart from the known difference D4. Every crash or panic among

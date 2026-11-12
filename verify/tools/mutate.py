@@ -460,9 +460,9 @@ def corpus_lists(vdir, mode, extra=None):
         return [(r[0], os.path.join(d, r[1]), int(r[3])) for r in (l.rstrip('\n').split('\t') for l in open(m))
                 if r[0] and not r[0].startswith('#')]
     sel = ['regress'] + (['regress_bindall'] if mode == 'bindall' else []) + (['regress_ckpt', 'regress_probe'] if mode == 'ckpt' else []) + \
-        'keys_both keys_champ keys_fz2wiz keys_fz2plain keys_scen keys_cov keys_cov2 keys_cov3 keys_cov4 keys_cov5 keys_cov6 keys_fz3 keys_excluded'.split()
+        'keys_both keys_champ keys_fz2wiz keys_fz2plain keys_scen keys_cov keys_cov2 keys_cov3 keys_cov4 keys_cov5 keys_cov6 keys_fz3 keys_wiz keys_excluded'.split()
     rows = table(os.path.join(cv, 'regress.tsv')) + table(os.path.join(cv, 'data', 'ci.tsv')) + \
-        (table(os.path.join(cv, 'data', 'fuzz.tsv')) if os.path.exists(os.path.join(cv, 'data', 'fuzz.tsv')) else [])
+        sum((table(os.path.join(cv, 'data', m)) for m in ('fuzz.tsv', 'scenarios.tsv') if os.path.exists(os.path.join(cv, 'data', m))), [])
     # games that end in a panic on stock too (stock/aborts.tsv) end the recording process: they stay out
     ab = {l.split('\t')[0] for l in open(os.path.join(vdir, 'stock', 'aborts.tsv')) if l.strip() and not l.startswith('#')}
     keep = lambda p: not any(p.endswith('/' + a + '.keys') for a in ab)

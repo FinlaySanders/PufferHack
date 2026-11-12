@@ -1,5 +1,5 @@
 #!/bin/bash
-# corpora/fetch.sh [NAME...]: the release-asset corpora of assets.tsv (ci, reach, trained, fuzz; all of them without a NAME) into
+# corpora/fetch.sh [NAME...]: the release-asset corpora of assets.tsv (ci, reach, trained, fuzz, scenarios; all of them without a NAME) into
 # CORPORA_DATA (default corpora/data, where certify.sh looks). Each tarball comes from CORPORA_DIR when set (a local directory
 # holding the tarballs), else from $CORPORA_URL/<asset>; its sha256, its manifest's sha256 and every log's sha256 must equal the
 # pins (assets.tsv, then the manifest), else nothing is kept.
