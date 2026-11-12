@@ -412,6 +412,24 @@ def drop_from_log(out, log):
     return n
 
 
+def compiled(tree):
+    """the mutant sites that survive preprocessing with the build's own compile commands: TREE/compiled.txt (a site missing
+    from it sits in a preprocessor branch this build does not compile, so no game can reach it)"""
+    files = sorted({l.split('\t')[1] for l in open(os.path.join(tree, 'mutants.tsv')).read().split('\n')[1:] if l})
+    ids = set()
+    for f in files:
+        obj = 'build/obj/' + os.path.splitext(f)[0] + '.o'
+        r = subprocess.run(['make', '-C', tree, '--no-print-directory', '-n', '-B', obj], capture_output=True, text=True)
+        cmd = next((c for c in r.stdout.replace('\\\n', ' ').split('\n') if c.rstrip().endswith('-o ' + obj)), None)
+        if not cmd:
+            continue
+        cmd = re.sub(r' -c (\S+) -o \S+\s*$', r' -E \1', re.sub(r' -(MMD|MP)\b', '', cmd))
+        out = subprocess.run(cmd, shell=True, cwd=tree, capture_output=True, text=True).stdout
+        ids |= {int(x) for x in re.findall(r'ph_mut_hit\((\d+)\)', out)}
+    open(os.path.join(tree, 'compiled.txt'), 'w').write('\n'.join(map(str, sorted(ids))) + '\n')
+    print(f'{len(ids)} mutant sites compiled, in {len(files)} files')
+
+
 def report(run):
     muts = {}
     for l in open(os.path.join(run, 'mutants.tsv')).read().split('\n')[1:]:
@@ -432,11 +450,17 @@ def report(run):
     reached = sum(n for v, n in cnt.items() if v != 'unreached')
     killed = sum(n for v, n in cnt.items() if v.startswith('killed'))
     capped = cnt.get('survived-cap', 0)
+    cf = os.path.join(run, 'compiled.txt')
+    dead = 0
+    if os.path.exists(cf):
+        comp = {int(x) for x in open(cf).read().split()}
+        dead = sum(1 for i, r in res.items() if r[0] == 'unreached' and i not in comp)
     o = [f'# Mutation run {os.path.basename(run)}', '',
          f'{len(res)} mutants: ' + ', '.join(f'{v} {n}' for v, n in sorted(cnt.items())), '',
          f'**Score over reached mutants: {killed}/{reached} = {100 * killed / max(reached, 1):.1f}% killed.** '
-         f'Unreached mutants sit on lines no game of the corpora executes.', '',
-         '| file | killed | survived | unreached |', '|---|---|---|---|']
+         f'Unreached mutants sit on lines no game of the corpora executes'
+         + (f'; {dead} of the {cnt.get("unreached", 0)} sit in preprocessor branches this build does not compile.' if os.path.exists(cf) else '.'),
+         '', '| file | killed | survived | unreached |', '|---|---|---|---|']
     for f, d in sorted(byfile.items(), key=lambda x: -(x[1].get('survived', 0) + x[1].get('survived-cap', 0))):
         k = sum(n for v, n in d.items() if v.startswith('killed'))
         o.append(f'| {f} | {k} | {d.get("survived", 0) + d.get("survived-cap", 0)} | {d.get("unreached", 0)} |')
@@ -507,6 +531,8 @@ def run(a):
     os.makedirs(os.path.join(o.out, 'cwd'), exist_ok=True)
     os.chdir(os.path.join(o.out, 'cwd'))  # a mutant can write its record file anywhere relative
     shutil.copy2(os.path.join(o.tree, 'mutants.tsv'), os.path.join(o.out, 'mutants.tsv'))
+    if os.path.exists(os.path.join(o.tree, 'compiled.txt')):
+        shutil.copy2(os.path.join(o.tree, 'compiled.txt'), os.path.join(o.out, 'compiled.txt'))
     log = open(os.path.join(o.out, 'run.log'), 'a')
     def say(m):
         log.write(time.strftime('%H:%M:%S ') + m + '\n'), log.flush()
@@ -642,6 +668,8 @@ if __name__ == '__main__':
         sys.exit(0 if drop_from_log(a[1], a[2]) else 1)
     elif a[:1] == ['run']:
         run(a[1:])
+    elif a[:1] == ['compiled'] and len(a) == 2:
+        compiled(a[1])
     elif a[:1] == ['report'] and len(a) == 2:
         report(a[1])
     else:

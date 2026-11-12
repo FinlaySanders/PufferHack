@@ -19,6 +19,7 @@ for it in 1 2 3 4 5 6 7 8; do
 done
 [ -n "$ok" ] || { echo "mutate.sh: no compiling schemata build after 8 rounds" >&2; exit 1; }
 rm -rf $T/build/dat && cp -r $R/build/dat $T/build/dat # the game data is the root build's (the data tools link engine sources)
+python3 -I $V/tools/mutate.py compiled $T # sites in preprocessor branches the build does not compile: reported apart
 if [ ! -f $RUN/gate.ok ]; then
   # the unmutated schemata build must play every game of the tier as stock does, or no mutant result means anything
   $V/certify.sh quick $T/build --jobs $J --out $RUN/gate > $RUN/gate.txt 2>&1 || { echo "mutate.sh: the unmutated schemata build fails the quick tier ($RUN/gate.txt)" >&2; exit 1; }

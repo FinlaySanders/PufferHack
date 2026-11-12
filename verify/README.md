@@ -318,6 +318,16 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
 | API and engine loop | 1,323 | 563 | 118 | 98 | 22.0% |
 | RNG | 381 | 126 | 38 | 69 | 78.4% |
 
+After the probe section, the inventory-buffer reference and the new scenarios, the tree was re-scored the same day. The run
+used 9,953 mutants, the default, bind-all and checkpoint modes, and a cap of 100 games:
+- **Overall:** 5,617 caught, 66.2% of the 8,486 reached. This is with fewer modes than the table above.
+- **API and engine loop:** 22.0% to 70.1%.
+- **Probe API alone:** 36 of 299 caught to 265 of 298 reached.
+- **Inventory export (`inv_export_item`, `inv_shift`):** 1 of 48 to 37 of 48.
+- **Unreached:** 1,467. Of these, 309 sit in preprocessor branches this build does not compile, such as the non-AVX2
+  kernels. `mutate.py compiled` finds them by preprocessing each mutated file with the build's own command, and
+  `mutate.sh` runs it after the build.
+
 **Wizard-mode scenarios** (`tools/scenario.py LIBDIR OUTDIR [--games N] [--only NAME,...] [--seed N]`).
 - **How a scenario works:** each is a short script over the public C API (ctypes, standard library only). It sets a game up
   with wizard-mode wishes, including terrain such as altars, fountains and traps. `^I ^I` identifies everything carried, so
