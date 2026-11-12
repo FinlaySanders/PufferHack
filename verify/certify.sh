@@ -18,7 +18,7 @@
 # main run, and every negative control caught (--controls N, default 3: N faults planted in the comparison and N real state faults
 # poked into the live engine game, in 2N identical games; fewer identical games voids the run). --controls 0: UNCONTROLLED, exit 4.
 # A run that would pass with --refs, --known, --aborts other than this checkout's, or --ref-any, reports UNPINNED, exit 5.
-# SPEC: ci (13 corpora, 11,186 games), ci+excluded (+ keys_excluded, 11,194), NAME[,NAME...] (corpora of corpora/regress.tsv and
+# SPEC: ci (13 corpora, 11,226 games), ci+excluded (+ keys_excluded, 11,234), NAME[,NAME...] (corpora of corpora/regress.tsv and
 # of the fetched manifests in CORPORA_DATA, default corpora/data), a manifest (corpus, log relative to the manifest, sha256, keys),
 # a NAME.manifest.tsv table (logs in its directory's NAME/), or a list file (one key log per line).
 # quick: the regression corpus and ci+excluded in default and bind-all modes, plus the special-mode regression tests (pinned
@@ -46,6 +46,7 @@ if [ "$1" = quick ] || [ "$1" = full ]; then
         "ci|PASS|--corpus ci+excluded"
         "ci_bindall|PASS|--corpus ci+excluded --bind-all"
         "ci_ckpt|PASS|--corpus ci+excluded --ckpt 97 --probes"
+        "ci_ckpt_bindall|PASS|--corpus ci+excluded --ckpt 97 --probes --bind-all"
         "ci_partial|PASS|--corpus ci+excluded --partial"
         "regress_ckpt|PASS|--corpus regress_ckpt,regress_probe --ckpt 97 --probes --fork-jobs 1 --controls 1"
         "regress_ckpt_bindall|PASS|--corpus regress_ckpt --ckpt 97 --probes --bind-all --fork-jobs 1 --controls 1"

@@ -83,8 +83,8 @@ on the engine: equal on every line stock wrote before it aborted.
 | `regress_setseed`, `regress_pre`, `regress_ckpt`, `regress_probe` | 1, 3, 3, 1 | | in the repository | the special modes below |
 | `ci` | 10,312 | 22,255,989 | release asset `pufferhack-corpus-ci.tar.gz` (10 MB) | with `keys_fz3` and `keys_wiz` below, the quick tier's `ci`; the stock-diff harness's 11 test corpora: scripted coverage, scenarios, fuzzing, wizard-mode fuzzing, champion-policy games |
 | `keys_fz3` | 234 | 493,037 | `pufferhack-corpus-fuzz.tar.gz` (0.3 MB) | `fuzz.sh`'s games: each ran changed code no earlier game ran; part of `ci` |
-| `keys_wiz` | 640 | 178,207 | `pufferhack-corpus-scenarios.tar.gz` (0.2 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, scrolls, polymorph, altars and sacrifice, fountains, Excalibur, holy water, trapdoors, hiders, engulfing, monsters with items, vision); part of `ci` |
-| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,194 games) is what the quick tier runs |
+| `keys_wiz` | 680 | 196,825 | `pufferhack-corpus-scenarios.tar.gz` (0.2 MB) | `tools/scenario.py`'s wizard-mode scenarios (charging, enchanting, scrolls, polymorph, altars and sacrifice, fountains, Excalibur, holy water, trapdoors, hiders, fumbling, engulfing, monsters with items, vision); part of `ci` |
+| `keys_excluded` | 8 | 30,844 | `pufferhack-corpus-ci.tar.gz` | 8 games kept as a corpus of their own; `ci+excluded` (11,234 games) is what the quick tier runs |
 | `keys_reach`, `keys_reach_r1` | 3,222 + 2,778 | 10,041,217 | `pufferhack-corpus-reach.tar.gz` (7 MB) | the reach audit's generated games: quests, Sokoban, Minetown, the Planes, artifacts, shops |
 | `keys_trained` | 1,995 | 17,659,805 | `pufferhack-corpus-trained.tar.gz` (7 MB) | games of a trained agent (champion policy, 1B steps), recorded through PufferLib's NetHack env |
 
@@ -112,6 +112,7 @@ has one line per run and the tier's result. The tier passes when every run gives
 | `regress_bindall` | quick | `regress` + `regress_bindall`, bind-all mode, one engine process | PASS |
 | `ci`, `ci_bindall` | quick | `ci+excluded`, both modes | PASS |
 | `ci_ckpt` | quick | `ci+excluded`, default mode, with a checkpoint transplant every 97 keys and every probe after every key (`--ckpt 97 --probes`): checkpoints and probes must not move the game, and every probe must answer the same just before a checkpoint and just after it is loaded into a fresh game (a probe reads game state only) | PASS |
+| `ci_ckpt_bindall` | quick | `ci+excluded` in bind-all mode with `--ckpt 97 --probes`: every buffer the window port restores from a checkpoint (status, inventory caches, the mapped arrays) must equal stock's after the transplant | PASS |
 | `ci_partial` | quick | `ci+excluded`, default mode, filled as the trainer fills (`--partial`): partial fills between keys, `nle_obs_refresh` after the start and after every key, so the refreshed observations must equal stock's | PASS |
 | `regress_ckpt`, `regress_ckpt_bindall` | quick | `regress_ckpt` + `regress_probe` with `--ckpt 97 --probes`, then `regress_ckpt` in bind-all mode, one engine process | PASS |
 | `urandom`, `urandom_bindall` | quick | `regress_urandom` with `build/urandom_fixed.so` preloaded: /dev/urandom reads as a fixed seed on both sides | PASS |
@@ -321,10 +322,13 @@ bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the 
 - **How a scenario works:** each is a short script over the public C API (ctypes, standard library only). It sets a game up
   with wizard-mode wishes, including terrain such as altars, fountains and traps. `^I ^I` identifies everything carried, so
   items can be found by name. It then answers prompts, and a random tail plays on.
-- **Coverage:** the 17 scenarios aim at branches no other game reaches: charging, enchanting, object polymorph, altars and
+- **Coverage:** the 18 scenarios aim at branches no other game reaches: charging, enchanting, object polymorph, altars and
   sacrifice, fountains and Excalibur, holy water, every scroll, trapdoors and holes, hiders zapping upward, eggs,
-  engulfing, monsters with items, vision.
-- **Results:** their 640 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
+  engulfing, monsters with items, vision, and objects slipping from a fumbling hero's grasp.
+- **Bindings:** a scenario can leave `inv_strs` unbound, as the trainer does (`fumbling` does), and then finds items by
+  their inventory letters. That reaches the export path that skips doname's names, and its replay of stock's twelve name
+  buffers (`rl_replay_export_ring`).
+- **Results:** their 680 key logs are corpus `keys_wiz`, all identical to stock, and part of `ci`. Each scenario reaches a
   few sites. The remaining unreached code is a long tail of single branches, one scenario at a time.
 - **Bones:** games that save bones are kept out of the corpora. Saving bones releases the level, and stock leaves the
   released level's cells pointing at the freed objects. Its post-mortem state digest then reads freed memory (`o=2568771744`).

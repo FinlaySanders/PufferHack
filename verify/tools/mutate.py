@@ -460,6 +460,7 @@ def corpus_lists(vdir, mode, extra=None):
         return [(r[0], os.path.join(d, r[1]), int(r[3])) for r in (l.rstrip('\n').split('\t') for l in open(m))
                 if r[0] and not r[0].startswith('#')]
     sel = ['regress'] + (['regress_bindall'] if mode == 'bindall' else []) + (['regress_ckpt', 'regress_probe'] if mode == 'ckpt' else []) + \
+        (['regress_ckpt'] if mode == 'ckptbindall' else []) + \
         'keys_both keys_champ keys_fz2wiz keys_fz2plain keys_scen keys_cov keys_cov2 keys_cov3 keys_cov4 keys_cov5 keys_cov6 keys_fz3 keys_wiz keys_excluded'.split()
     rows = table(os.path.join(cv, 'regress.tsv')) + table(os.path.join(cv, 'data', 'ci.tsv')) + \
         sum((table(os.path.join(cv, 'data', m)) for m in ('fuzz.tsv', 'scenarios.tsv') if os.path.exists(os.path.join(cv, 'data', m))), [])
@@ -469,7 +470,8 @@ def corpus_lists(vdir, mode, extra=None):
     return [(p, k) for c in sel for (cc, p, k) in rows if cc == c and keep(p)]
 
 
-MODEARGS = {'default': [], 'extra': [], 'bindall': ['--bind-all'], 'ckpt': ['--ckpt', '97', '--probes'], 'partial': ['--partial']}
+MODEARGS = {'default': [], 'extra': [], 'bindall': ['--bind-all'], 'ckpt': ['--ckpt', '97', '--probes'], 'partial': ['--partial'],
+            'ckptbindall': ['--bind-all', '--ckpt', '97', '--probes']}
 
 
 def shard(rows, n):

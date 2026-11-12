@@ -37,8 +37,10 @@ ROLES = 'Arc Bar Cav Hea Kni Mon Pri Ran Rog Sam Tou Val Wiz'.split()
 
 
 class Game:
-    def __init__(self, lib, seed, role, bones=False):
+    def __init__(self, lib, seed, role, bones=False, strs=True):
+        """strs=False leaves inv_strs unbound, as the trainer does: the scripts then find items by letter only"""
         self.lib, self.seed, self.keys = lib, seed, []
+        self.bind = BIND if strs else BIND[:9] + '0' + BIND[10:]
         self.rc = OPTIONS.format(role=role, bones='!nobones' if bones else 'nobones')
         fd, self.rcpath = tempfile.mkstemp(suffix='.nhrc')
         os.write(fd, (self.rc + '\n').encode()), os.close(fd)
@@ -46,6 +48,8 @@ class Game:
                                                      ('internal', INT * 4), ('inv_glyphs', INV * 2), ('inv_strs', INV * INVSTR),
                                                      ('inv_letters', INV), ('inv_oclasses', INV), ('misc', MISC * 4))}
         self.o = Obs()
+        if not strs:
+            del self.b['inv_strs']
         for n, buf in self.b.items():
             setattr(self.o, n, C.addressof(buf))
         cfg = Cfg()
@@ -99,6 +103,9 @@ class Game:
                 break
             out.append((chr(c), strs[i * INVSTR:(i + 1) * INVSTR].split(b'\0')[0].decode(errors='replace')))
         return out
+
+    def letters(self):
+        return {c for c in bytes(self.b['inv_letters']) if c}
 
     def letter(self, *words):
         for c, s in self.inv():
@@ -206,7 +213,7 @@ class Game:
 
     def save(self, path):
         with open(path, 'w') as f:
-            f.write(f'S {self.seed:x} {self.seed ^ 0x9E3779B97F4A7C15:x} 0 1 0 0\nT 1 {self.seed:x} 1\nM 1 1\nB {BIND}\nG 1\nO @rc\n')
+            f.write(f'S {self.seed:x} {self.seed ^ 0x9E3779B97F4A7C15:x} 0 1 0 0\nT 1 {self.seed:x} 1\nM 1 1\nB {self.bind}\nG 1\nO @rc\n')
             f.write(f'R {self.rc}\nK\n')
             for k in self.keys:
                 f.write(f'{k}\n')
@@ -504,6 +511,33 @@ def engulfed(g, r):
 SCENARIOS.update({'sacrifice': sacrifice, 'scrolls': scrolls, 'engulfed': engulfed})
 
 
+def fumbling(g, r):
+    """objects that slip from a fumbling hero's grasp: with a full pack, stock's inventory export cycles the twelve name
+    buffers between naming the dropped object and printing it (winrl.cc rl_replay_export_ring)"""
+    for w in r.sample(['dagger', 'arrow', 'apple', 'carrot', 'tin', 'lock pick', 'towel', 'blindfold', 'whistle', 'flute',
+                       'scroll of light', 'potion of water', 'ring of adornment', 'wand of light', 'amulet of ESP', 'skeleton key',
+                       'tin opener', 'mirror', 'candle', 'egg', 'banana', 'orange', 'lump of royal jelly', 'fortune cookie'],
+                      r.randint(3, 18)):
+        g.wish(w)
+    before = g.letters()
+    g.wish(r.choice(['cursed gauntlets of fumbling', 'gauntlets of fumbling', 'blessed gauntlets of fumbling']))
+    new = g.letters() - before
+    if not new:
+        return
+    g.dismiss()
+    g.type('W')
+    if g.misc(0):
+        g.key(chr(min(new)))
+    g.answer_rest()
+    for _ in range(r.randint(3, 8)):
+        g.wish(r.choice(['dagger', '2 daggers', 'elven mithril-coat', 'boulder', 'loadstone', 'cream pie', '30 gold pieces',
+                         'potion of healing', 'scroll of identify', 'magic marker', 'Mjollnir', 'unicorn horn']))
+
+
+fumbling.strs = False  # the replayed export skips doname's names only when inv_strs is unbound
+SCENARIOS['fumbling'] = fumbling
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('lib'), ap.add_argument('out')
@@ -522,7 +556,7 @@ def main():
             r = random.Random(o.seed * 1000003 + i * 7919 + zlib.crc32(name.encode()))
             seed = r.getrandbits(48)
             try:
-                g = Game(lib, seed, r.choice(ROLES), bones=(name == 'bones'))
+                g = Game(lib, seed, r.choice(ROLES), bones=(name == 'bones'), strs=getattr(SCENARIOS[name], 'strs', True))
                 SCENARIOS[name](g, r)
                 if not g.done:
                     g.wander(r.randint(50, 300), r)
