@@ -19,9 +19,25 @@ There are two workloads:
 workers. `--cpus 0,2,4` pins one worker per listed CPU (default: every CPU the process may use). On a hybrid CPU, list one
 kind of core, or the slow cores set the pace. `--passes P` plays the list P times, for a longer timed window.
 
-On a 14900K, 8 P-cores at 37 games per core, with `--passes 4` (young) and `--passes 2` (mature):
-- young: 2.1-2.3M keys/s;
-- mature: 0.92-0.95M keys/s.
+On a 14900K's 8 P-cores (the grid, 2026-11-12, `bench/history.tsv`):
+
+| games per core | 1 | 37 | 128 |
+|---|---|---|---|
+| young, keys/s | 2.56M | 2.12M | 1.60M |
+| mature, keys/s | 1.13M | 0.92M | 0.73M |
+
+With the trainer's fills the numbers are within noise of these.
+
+A profile-guided build (`bench/pgo.sh`, trained on held-out ci games) is faster on most of the grid:
+- young: +6% to +14%;
+- mature: +2% to +6%.
+
+It passes the quick tier.
+
+Where the time goes (`attribute.sh`, trainer fills, 37 games per core):
+- mature: monsters 47%, game rules 19%, RNG 11%, vision 10%, observations 4%. `isaac64_update`, the RNG's buffer refill,
+  takes 7%.
+- young: monsters 28%, game rules 21%, vision 20%, RNG 7%, observations 6%.
 
 Every run plays the same keys and turns. An A/A comparison (one build against itself, 3 rounds) gave B/A 1.016, with the
 two ranges overlapping: treat differences below about 3% as noise, or confirm them with callgrind.

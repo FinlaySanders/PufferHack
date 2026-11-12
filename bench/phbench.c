@@ -310,7 +310,10 @@ int main(int argc, char **argv)
             fprintf(sf, "%lx\n", samples[i]);
         if (sf)
             fclose(sf);
-        fprintf(stderr, "phbench: %ld samples, %ld outside the library\n", n, (long) 0);
+        long out = 0;
+        for (long i = 0; i < n; i++)
+            out += samples[i] == 0;
+        fprintf(stderr, "phbench: %ld samples, %ld outside the library\n", n, out);
     }
     double tr = 0;
     for (int w = 0; w < ncpu; w++)

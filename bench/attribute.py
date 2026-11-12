@@ -11,6 +11,13 @@ for l in open(os.path.join(here, 'subsystems.tsv')):
     if l.strip() and not l.startswith('#'):
         f, s = l.rstrip('\n').split('\t')
         sub[f] = s
+# LTO places some functions in <artificial>: find them by name among the sources' function definitions
+import glob, re
+defs = {}
+root = os.path.dirname(here)
+for path in glob.glob(os.path.join(root, 'src', '*.c')) + [os.path.join(root, 'win', 'rl', 'winrl.cc')]:
+    for m in re.finditer(r'^([A-Za-z_]\w*)\s*\(', open(path, errors='replace').read(), re.M):
+        defs.setdefault(m.group(1), os.path.relpath(path, root))
 for fn in files:
     offs = collections.Counter(l.strip() for l in open(fn) if l.strip())
     outside = offs.pop('0', 0)
@@ -40,6 +47,8 @@ for fn in files:
     bysub, byfn = collections.Counter(), collections.Counter()
     for k, n in offs.items():
         f, rel = where.get(k.lstrip('0') or '0', ('?', '?'))
+        if rel.endswith('<artificial>') or rel == '??':
+            rel = defs.get(f.split('.')[0], rel)
         bysub[sub.get(rel, 'game rules')] += n
         byfn[(f, rel)] += n
     print(f'== {os.path.basename(fn)}: {tot} samples ({100 * outside / max(tot, 1):.1f}% outside the engine library)')

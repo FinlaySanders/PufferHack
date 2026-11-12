@@ -266,25 +266,41 @@ on and the known differences, since continuing those would only differ for the k
 process. A game that panics or crashes keeps its keys up to that point and is certified like the others: a panic stock
 shares is no finding, but a crash only the engine has would be one.
 
-Results on 2026-11-11 (10,064 mutants on 110 files; quick tier in default, bind-all and checkpoint-and-probe modes, plus the
-fuzzer's games):
-- **Caught:** 5,469, which is 65.5% of the 8,349 mutants some game reaches. Some were caught by a crash, a timeout, or a
-  checkpoint that no longer loads.
-- **Survived:** 2,880. Some stopped at the cap of 300 games per mode, so the score is a lower bound. The largest groups are
-  in `nle.c` (331) and `nle_ckpt.c` (220), where a probe's or checkpoint's return value can change without touching play,
-  and stock has nothing to compare it with. Then come `winrl.cc` (259), `monmove.c` (225) and `options.c` (180), mostly
-  fast paths, caches and option parsing, where no mutation can change play. About a third of the survivors sampled are
-  states the corpora never produce, such as strength above 18/07 or a dig resumed after an interruption.
-- **Unreached:** 1,715 (17%), down from 3,447 (34%) without checkpoint mode and the fuzzer's games. The largest are
-  `monmove.c`, `vision.c` and `nle_ckpt.c` (about 100 each), save and restore, and `pufferhack.c` (74), the public API that
-  `phv` does not call (`make test` covers it).
-- **Checkpoint-and-probe mode:** 531 of the catches came from it. 261 are in `nle_ckpt.c`.
-- **Fuzzer:** three rounds of 600,000 games kept 234 games that reach new code. All play identically on stock. They make up
-  `keys_fz3` and are part of `ci`.
-  - 28 games ended in a panic stock has too: quest portals, wizard-mode level teleports, and the teardown panic of
-    `g000558`.
-  - One game continued the known difference D4 (`x_invoke_3_fz`) and diverged at its key, so the fuzzer now skips the
-    games `known.tsv` lists.
+Results on 2026-11-12. Mutants are taken only from compiled files: 10,040, on 109 files. Sources: the quick tier in default,
+bind-all, checkpoint-and-probe and partial-fill modes; the check build; and the fuzzer's games.
+- **Caught:** 5,611, which is 66.1% of the 8,490 mutants some game reaches. 41 more were caught only by the check build's
+  cache audit.
+- **Survived:** 2,879. Some stopped at a cap of 100 or 300 games per mode, so the score is a lower bound.
+  - In a sample, most survivors only change speed: a fast path skipped, a prefetch dropped, a pool sized differently. Play is
+    identical, so no behaviour test can catch them; the benchmark is their judge.
+  - The rest are of three kinds: probe and API return values, which stock has nothing to compare against
+    (`API and engine loop`: 347); option and data-file variants the corpora never use (`infrastructure`: 418); and rare
+    states.
+- **Unreached:** 1,550 (15.4%), down from 34% before checkpoint mode, partial mode, the load-time reach record and the
+  fuzzer's games. `overnight table` in the history lists them by function. The largest groups:
+  - save and restore of a player (`nle_save_player`, `nle_load_player`);
+  - checkpoint comparison (`nle_ckpt_diff`);
+  - `recharge`;
+  - the public `ph_start` path, which `make test` covers;
+  - vision row helpers;
+  - command-table and character-selection variants.
+
+| subsystem | changed lines | mutants | unreached | caught | of reached |
+|---|---|---|---|---|---|
+| game rules | 5,848 | 2,043 | 323 | 1,247 | 72.5% |
+| monsters | 3,894 | 1,700 | 185 | 1,115 | 73.6% |
+| observations | 2,651 | 1,138 | 161 | 516 | 52.8% |
+| checkpoints, save, restore | 1,983 | 1,055 | 302 | 467 | 62.0% |
+| level generation | 1,479 | 997 | 99 | 704 | 78.4% |
+| infrastructure | 2,103 | 928 | 81 | 429 | 50.6% |
+| vision and display | 1,668 | 837 | 153 | 539 | 78.8% |
+| objects | 1,369 | 653 | 90 | 427 | 75.8% |
+| API and engine loop | 1,323 | 563 | 118 | 98 | 22.0% |
+| RNG | 381 | 126 | 38 | 69 | 78.4% |
+
+**Fuzzer:** about 2.5M games in all, from fresh starts, recorded games and starts directed at unreached code. They kept 250
+games that reach new code. All play identically on stock, apart from the known difference D4. Every crash or panic among
+them (about 125) is a panic stock has too, at the same key.
 
 ## The check build
 
