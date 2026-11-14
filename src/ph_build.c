@@ -29,10 +29,12 @@
  *                            the Excalibur, the Amulet of Yendor). FLAGs: worn wield swap twoweap quiver lring rring
  *                            unid (type not discovered) nobuc (BUC not known) noench (enchantment/charges not known)
  *                            let=C (inventory letter). Worn items go on in spec order.
+ *   skipbad                  items the wish parser cannot make are skipped and listed in err (the build succeeds)
  *   level WHERE [at up|down|random|X,Y]   WHERE: a special level (castle medusa valley sanctum oracle bigrm minetn
  *                            minend soko1..soko4 wizard1..3 fakewiz1/2 juiblex orcus asmodeus baalz tower1..3 knox
  *                            earth air fire water astral rogue), DUNGEON:N (doom, mines, sokoban, quest, ludios,
- *                            gehennom, vlad, planes, or a dungeon's full name; N its level), or depth N (main dungeon)
+ *                            gehennom, vlad, planes, or a dungeon's full name; N its level), DUNGEON depth N (the level
+ *                            of that dungeon at depth N), or depth N (main dungeon)
  * On an error the game is left part-built: end it. */
 
 #include <ctype.h>
@@ -166,12 +168,19 @@ bwish(char *text)
     char copy[BUFSZ];
     int i, tries, named = 0;
 
-    for (i = 1; i < NUM_OBJECTS; i++) {
+    /* only a name that is also the appearance of another object of its class is ambiguous (the Amulet of Yendor) */
+    for (i = 1; i < NUM_OBJECTS && !named; i++) {
         const char *nm = OBJ_NAME(objects[i]);
-        if (nm && strlen(nm) >= 4 && strstri(text, nm)) {
-            named = 1;
-            break;
-        }
+        int j;
+
+        if (!nm || !strstri(text, nm))
+            continue;
+        for (j = 1; j < NUM_OBJECTS; j++)
+            if (j != i && objects[j].oc_class == objects[i].oc_class && OBJ_DESCR(objects[j])
+                && !strcmpi(OBJ_DESCR(objects[j]), nm)) {
+                named = i;
+                break;
+            }
     }
     wizard = TRUE; /* the real Amulet, the invocation items and quest artifacts */
     for (tries = 0; tries < 50; tries++) {
@@ -181,7 +190,7 @@ bwish(char *text)
             otmp = 0;
             break;
         }
-        if (!named || strstri(text, OBJ_NAME(objects[otmp->otyp])))
+        if (!named || otmp->otyp == named)
             break;
         if (otmp->oartifact)
             artifact_exists(otmp, safe_oname(otmp), FALSE);
@@ -273,7 +282,9 @@ bitem(char *rest)
     otmp->rknown = 1;
     if (!(fl & BW_UNID))
         discover_object(otmp->otyp, TRUE, FALSE);
+    otmp->nomerge = 1; /* the human's separate stacks stay separate (they differ in what was known about them) */
     otmp = addinv(otmp);
+    otmp->nomerge = 0;
     if (let && otmp->invlet != let) {
         for (o2 = invent; o2; o2 = o2->nobj)
             if (o2 != otmp && o2->invlet == let)
@@ -316,12 +327,14 @@ ph_build_run()
 {
     nle_ctx_t *nle = current_nle_ctx;
     char *buf, *line, *next, *w;
-    int pass, keep_inv = 0, keep_pet = 0, err = 0;
+    int pass, keep_inv = 0, keep_pet = 0, err = 0, skipbad = 0;
+    static char skipped[256];
     long n, m;
     d_level target;
     int have_target = 0, at = 0, atx = 0, aty = 0; /* at: 0 random, 1 up stairs, 2 down stairs, 3 X,Y */
 
     nle->build_err[0] = 0;
+    skipped[0] = 0;
     buf = dupstr(nle->build_spec ? nle->build_spec : "");
     /* pass 0: pet and inventory; 1: attributes, levels, intrinsics, skills, spells; 2: items; 3: the rest; then the level */
     for (pass = 0; pass < 4 && !err; pass++) {
@@ -373,7 +386,7 @@ ph_build_run()
                         pluslvl(FALSE);
             } else if (!strcmp(w, "hp") || !strcmp(w, "pw")) {
                 int hp = (w[0] == 'h');
-                if (!bint(bnext(&p), &n) || n < 1)
+                if (!bint(bnext(&p), &n) || n < (hp ? 1 : 0))
                     err = BERR("%s: CUR [MAX]", w);
                 else {
                     char *mw = bnext(&p);
@@ -520,9 +533,21 @@ ph_build_run()
                     err = BERR("achieve NAME");
                 else if (pass == 3 && !bachieve(f))
                     err = BERR("achieve %s: unknown", f);
+            } else if (!strcmp(w, "skipbad")) {
+                skipbad = 1;
             } else if (!strcmp(w, "item")) {
-                if (pass == 2)
+                if (pass == 2) {
+                    char save[BUFSZ];
+
+                    Strcpy(save, p);
                     err = bitem(p);
+                    if (err && skipbad) {
+                        size_t k = strlen(skipped);
+                        if (k + strlen(save) + 3 < sizeof skipped)
+                            Sprintf(skipped + k, "%s%s", k ? "; " : "skipped: ", save);
+                        err = 0;
+                    }
+                }
             } else if (!strcmp(w, "level")) {
                 char *where = bnext(&p), *a = bnext(&p), *v = bnext(&p);
 
@@ -534,6 +559,23 @@ ph_build_run()
                     else {
                         target.dnum = 0, target.dlevel = (xchar) n;
                         a = v, v = bnext(&p);
+                    }
+                } else if (a && !strcmp(a, "depth")) {
+                    /* DUNGEON depth N: the level of that dungeon at depth N (the Mines start where this game put them) */
+                    char *dv = v;
+                    int i, d;
+
+                    for (i = 0; i < SIZE(bdungeons); i++)
+                        if (!strcmpi(where, bdungeons[i].alias))
+                            where = (char *) bdungeons[i].name;
+                    for (d = 0; d < MAXDUNGEON && dungeons[d].dname[0] && strcmpi(dungeons[d].dname, where); d++)
+                        ;
+                    if (d == MAXDUNGEON || !dungeons[d].dname[0] || !bint(dv, &n) || n < dungeons[d].depth_start
+                        || n >= dungeons[d].depth_start + dungeons[d].num_dunlevs)
+                        err = BERR("level %s depth %s: not in that dungeon", where, dv ? dv : "");
+                    else {
+                        target.dnum = d, target.dlevel = (xchar) (n - dungeons[d].depth_start + 1);
+                        a = bnext(&p), v = bnext(&p);
                     }
                 } else if (blevel(where, &target) < 0)
                     err = -1;
@@ -589,5 +631,7 @@ ph_build_run()
     update_inventory();
     vision_full_recalc = 1;
     docrt();
+    if (!err && skipped[0])
+        Strcpy(nle->build_err, skipped); /* a successful build reports what it skipped */
     nle->build_state = err ? 3 : 2;
 }

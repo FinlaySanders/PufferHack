@@ -157,6 +157,17 @@ main(int argc, char **argv)
     CHECK(has_item("long sword"), "starting kit kept");
     ph_end(g);
 
+    /* skipbad lists what it could not make; identical spec items stay separate stacks; a dungeon level by its depth */
+    g = start(&cfg);
+    rc = ph_build(g, &obs, "skipbad\nitem frobozz\nitem uncursed egg\nitem uncursed egg\nlevel gehennom depth 40\n", err, sizeof err);
+    int eggs = 0;
+    for (int i = 0; i < PH_INVENTORY_SIZE && lets[i]; i++)
+        eggs += strstr((char *) strs + i * PH_INVENTORY_STR_LENGTH, "egg") != 0;
+    CHECK(rc == 0 && strstr(err, "frobozz"), "skipbad: %d %s", rc, err);
+    CHECK(eggs == 2, "two egg stacks: %d", eggs);
+    CHECK(bl[PH_BL_DNUM] == 1 && bl[PH_BL_DEPTH] == 40, "gehennom depth 40: dnum %ld depth %ld", bl[PH_BL_DNUM], bl[PH_BL_DEPTH]);
+    ph_end(g);
+
     /* refusals */
     g = start(&cfg);
     rc = ph_build(g, &obs, "frobnicate 3\n", err, sizeof err);

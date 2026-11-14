@@ -1374,7 +1374,20 @@ nle_build(nle_ctx_t *nle, nle_obs *obs, const char *spec, char *err, size_t errl
 
     if (err && errlen)
         err[0] = 0;
-    if (nle->done || nle->rl_in_yn_function || nle->rl_in_getlin || nle->rl_in_getpos) {
+    struct nh_ctx *saved = nh_cur;
+    int in_game = 0, k;
+
+    for (k = 0; k < 20 && !nle->done; k++) { /* past a --More-- before play starts (two welcome messages) */
+        nh_cur = (struct nh_ctx *) nle->nh;
+        in_game = program_state.in_moveloop && !program_state.gameover;
+        nh_cur = saved;
+        if (in_game)
+            break;
+        obs->action = '\033';
+        if (!nle_step(nle, obs))
+            break;
+    }
+    if (nle->done || !in_game || nle->rl_in_yn_function || nle->rl_in_getlin || nle->rl_in_getpos) {
         if (err && errlen)
             snprintf(err, errlen, "not at a command prompt");
         return -1;
@@ -1391,8 +1404,11 @@ nle_build(nle_ctx_t *nle, nle_obs *obs, const char *spec, char *err, size_t errl
         obs->action = '\033'; /* --More-- and any prompt the construction raises */
     }
     nle->build_spec = NULL;
-    if (nle->build_state == 2 && !nle->done)
+    if (nle->build_state == 2 && !nle->done) {
+        if (err && errlen)
+            snprintf(err, errlen, "%s", nle->build_err); /* what a skipbad build skipped */
         return nle->build_state = 0, 0;
+    }
     if (err && errlen)
         snprintf(err, errlen, "%s", nle->done ? "the game ended" : nle->build_state == 1 ? "no end of build" : nle->build_err);
     nle->build_state = 0;
