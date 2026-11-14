@@ -886,3 +886,37 @@ int x, y;
 }
 
 /*worm.c*/
+
+/* debugging (nle_check_monsters): every long worm's grid cells are its head and its segments, and its segments are in the grid */
+int
+nle_check_worms(buf, len)
+char *buf;
+size_t len;
+{
+    struct monst *m;
+    struct wseg *s;
+    int x, y, n;
+
+    for (m = fmon; m; m = m->nmon) {
+        if (DEADMONSTER(m) || !m->wormno || !m->mx)
+            continue;
+        for (s = wtails[m->wormno]; s; s = s->nseg)
+            if (s->wx && NH_MON_CELL(s->wx, s->wy) != m) {
+                snprintf(buf, len, "worm %d segment %d,%d not in the grid (holds %p)", m->wormno, s->wx, s->wy,
+                         (void *) NH_MON_CELL(s->wx, s->wy));
+                return 1;
+            }
+        for (x = 1; x < COLNO; x++)
+            for (y = 0; y < ROWNO; y++) {
+                if (NH_MON_CELL(x, y) != m || (x == m->mx && y == m->my))
+                    continue;
+                for (n = 0, s = wtails[m->wormno]; s; s = s->nseg)
+                    n += (s->wx == x && s->wy == y);
+                if (!n) {
+                    snprintf(buf, len, "worm %d (head %d,%d) in the grid at %d,%d, not a segment", m->wormno, m->mx, m->my, x, y);
+                    return 1;
+                }
+            }
+    }
+    return 0;
+}

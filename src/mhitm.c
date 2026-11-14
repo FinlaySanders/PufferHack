@@ -257,9 +257,14 @@ boolean quietly;
     }
 
     remove_monster(fx, fy); /* pick up from orig position */
-    remove_monster(tx, ty);
+    if (mdef->wormno)
+        remove_worm(mdef);
+    else
+        remove_monster(tx, ty);
     place_monster(magr, tx, ty); /* put down at target spot */
     place_monster(mdef, fx, fy);
+    if (mdef->wormno) /* now put down tail */
+        place_worm_tail_randomly(mdef, fx, fy);
     if (vis && !quietly) {
         /* fast-nle: sequence rng draws (arg eval order unspecified) */
         const char *whose = is_rider(pa) ? "the" : mhis(magr);

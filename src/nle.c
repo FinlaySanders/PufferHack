@@ -1703,7 +1703,7 @@ init_linux_cons()
 }
 #endif /* __linux__ */
 /* debugging: the level's monster grid and list agree (every grid monster is on fmon at its square with a mons[] species, every
- * fmon monster with a square is in the grid). 0, or the first violation written to buf */
+ * fmon monster with a square is in the grid, long worms own exactly their segments' cells). 0, or the first violation written to buf */
 int
 nle_check_monsters(nle_ctx_t *nle, char *buf, size_t len)
 {
@@ -1738,6 +1738,10 @@ nle_check_monsters(nle_ctx_t *nle, char *buf, size_t len)
                      (void *) NH_MON_CELL(m->mx, m->my), moves);
             bad = 1;
         }
+    }
+    if (!bad) {
+        extern int nle_check_worms(char *, size_t);
+        bad = nle_check_worms(buf, len);
     }
     nh_cur = saved;
     return bad;
