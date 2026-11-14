@@ -168,6 +168,25 @@ main(int argc, char **argv)
     CHECK(bl[PH_BL_DNUM] == 1 && bl[PH_BL_DEPTH] == 40, "gehennom depth 40: dnum %ld depth %ld", bl[PH_BL_DNUM], bl[PH_BL_DEPTH]);
     ph_end(g);
 
+    /* the hero arrives on the Castle's up stairs (a monster standing there is moved, as goto_level would): no two share a square */
+    {
+        extern int nle_check_monsters(void *, char *, size_t);
+        int bad = 0;
+        char why[256];
+        for (int k = 0; k < 120; k++) {
+            ph_config c2 = cfg;
+            c2.seed_core = 1000 + k;
+            ph_game *g2 = start(&c2);
+            if (!g2)
+                break;
+            rc = ph_build(g2, &obs, "level castle at up\n", err, sizeof err);
+            if (rc == 0 && nle_check_monsters(g2, why, sizeof why))
+                bad++, printf("  seed %d: %s\n", 1000 + k, why);
+            ph_end(g2);
+        }
+        CHECK(!bad, "castle arrivals with two on one square: %d", bad);
+    }
+
     /* refusals */
     g = start(&cfg);
     rc = ph_build(g, &obs, "frobnicate 3\n", err, sizeof err);

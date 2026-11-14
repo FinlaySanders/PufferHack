@@ -613,6 +613,8 @@ ph_build_run()
         }
     }
     if (!err && have_target) {
+        struct monst *mon;
+
         if (at == 1 && xupstair)
             u_on_upstairs();
         else if (at == 2 && xdnstair)
@@ -622,6 +624,13 @@ ph_build_run()
                 err = BERR("level at %d,%d: not a place to stand", atx, aty);
             else
                 teleds(atx, aty, FALSE);
+        }
+        /* goto_level's arrival can move the hero off a monster instead of the monster (u_collide_m); put back on the
+           stairs, the hero shares that monster's square unless it moves */
+        if (!err && (mon = m_at(u.ux, u.uy)) != 0 && mon != u.usteed) {
+            mnexto(mon);
+            if (m_at(u.ux, u.uy) == mon)
+                err = BERR("level: no room to move the monster on the arrival square");
         }
     }
     set_moreluck();
