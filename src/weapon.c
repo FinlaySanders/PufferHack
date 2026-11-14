@@ -1833,3 +1833,16 @@ register struct obj *obj;
 }
 
 /*weapon.c*/
+
+/* PufferHack start states (ph_build.c): the skill named as #enhance shows it, or -1 */
+int
+ph_skill_index(name)
+const char *name;
+{
+    int i;
+
+    for (i = P_FIRST_WEAPON; i < P_NUM_SKILLS; i++)
+        if (!strcmpi(P_NAME(i), name))
+            return i;
+    return -1;
+}

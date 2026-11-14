@@ -40,6 +40,7 @@ extern NH_THREAD_LOCAL nle_ctx_t *current_nle_ctx; /* defined in nle.c;
 nle_ctx_t *nle_start(nle_obs *, FILE *, nle_settings *);
 nle_ctx_t *nle_step(nle_ctx_t *, nle_obs *);
 nle_ctx_t *nle_obs_refresh(nle_ctx_t *, nle_obs *);
+int nle_build(nle_ctx_t *, nle_obs *, const char *, char *, size_t);
 /* Checkpoints (src/nle_ckpt.c): save at the command prompt (NULL elsewhere); load into any env
  * whose game is started and waiting at its prompt, built from the same layout and options. A
  * blob is position independent: it loads in another env, process or machine. */

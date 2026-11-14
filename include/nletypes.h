@@ -222,7 +222,15 @@ typedef struct nle_globals {
     /* fast-nle: per-env copy of the caller's nle_settings (was a process
      * global; accessor macro `settings` in nle.h). */
     nle_settings settings;
+
+    /* ph_build (src/ph_build.c): the spec the build key runs, its state (0 none, 1 running, 2 done, 3 failed), the error */
+    const char *build_spec;
+    int build_state;
+    char build_err[256];
 } nle_ctx_t;
+
+/* the action that runs ph_build_run() inside the game (win/rl/winrl.cc getch_method); not a key */
+#define PH_BUILD_KEY 0x50484231
 
 /* (nle_settings moved above nle_ctx_t — it is a member now) */
 

@@ -1365,6 +1365,40 @@ nle_path_drain(nle_ctx_t *nle, short *out, int max)
  * wrapper that sends several keys per logical step keeps partial set (cheap
  * misc/message fills on intermediate keys) and pulls one full observation
  * here at the step boundary. */
+/* ph_build (pufferhack.h): run SPEC through ph_build_run() inside the game (the window port runs it on PH_BUILD_KEY),
+ * answering whatever the construction prints or asks with ESC. 0 when built; -1 with the reason in ERR. */
+int
+nle_build(nle_ctx_t *nle, nle_obs *obs, const char *spec, char *err, size_t errlen)
+{
+    int i;
+
+    if (err && errlen)
+        err[0] = 0;
+    if (nle->done || nle->rl_in_yn_function || nle->rl_in_getlin || nle->rl_in_getpos) {
+        if (err && errlen)
+            snprintf(err, errlen, "not at a command prompt");
+        return -1;
+    }
+    nle->build_spec = spec;
+    nle->build_state = 1;
+    obs->action = PH_BUILD_KEY;
+    for (i = 0; i < 10000 && !nle->done && nle->build_state < 2; i++) {
+        if (!nle_step(nle, obs)) {
+            nle->build_state = 3;
+            snprintf(nle->build_err, sizeof nle->build_err, "step refused");
+            break;
+        }
+        obs->action = '\033'; /* --More-- and any prompt the construction raises */
+    }
+    nle->build_spec = NULL;
+    if (nle->build_state == 2 && !nle->done)
+        return nle->build_state = 0, 0;
+    if (err && errlen)
+        snprintf(err, errlen, "%s", nle->done ? "the game ended" : nle->build_state == 1 ? "no end of build" : nle->build_err);
+    nle->build_state = 0;
+    return -1;
+}
+
 nle_ctx_t *
 nle_obs_refresh(nle_ctx_t *nle, nle_obs *obs)
 {

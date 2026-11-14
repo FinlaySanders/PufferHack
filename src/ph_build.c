@@ -1,0 +1,593 @@
+/* ph_build.c: start states. ph_build (pufferhack.h) hands a spec to a game waiting for a command; the window port runs
+ * ph_build_run() inside the game (win/rl/winrl.cc getch_method), so whatever the construction prints or asks is answered
+ * like any key (nle_build sends ESC until it is done), and the hero is then rebuilt with the game's own functions: the
+ * wish parser for items, the wear/wield functions, pluslvl for experience levels, goto_level for the level.
+ *
+ * Spec: one command per line, '#' starts a comment. Lines run in this order whatever their order in the spec: pet,
+ * clear/keep, attributes and levels, items, the rest, the level.
+ *   pet none|keep            the starting pet (default none)
+ *   clear | keep             the starting inventory (default clear)
+ *   xl N                     experience level (gained one at a time: HP, Pw and level intrinsics as in play)
+ *   hp CUR [MAX], pw CUR [MAX]
+ *   attr St|Dx|Co|In|Wi|Ch V  (St: 3..18, 18/xx, 18/**, 19..25)
+ *   intrinsic NAME           fire_res cold_res sleep_res disint_res shock_res poison_res acid_res stone_res drain_res
+ *                            sick_res see_invis telepat warning searching infravision stealth teleport teleport_control
+ *                            polymorph_control regeneration energy_regeneration protection slow_digestion fast
+ *                            free_action reflecting antimagic halluc_res jumping invis displaced
+ *   luck N, align N (alignment record), prayer N (prayer timeout), protection N (divine AC), nutrition N, turn N
+ *   skill NAME LEVEL         restricted|unskilled|basic|skilled|expert|master|grand master (NAME as #enhance shows it)
+ *   spell NAME [RETENTION]   a known spell (book name without "spellbook of"), retention in turns (default 20000)
+ *   know TEXT                discover the object type TEXT names
+ *   event NAME [V]           u.uevent field (minor_oracle major_oracle read_tribute qcalled qexpelled qcompleted
+ *                            uheard_tune uopened_dbridge invoked gehennom_entered uhand_of_elbereth udemigod uvibrated)
+ *   achieve NAME             u.uachieve field (amulet bell book menorah enter_gehennom mines_luckstone finish_sokoban
+ *                            killed_medusa)
+ *   quest NAME [V]           quest_status field (met_leader got_quest first_locate met_intermed got_final made_goal
+ *                            met_nemesis killed_nemesis touched_artifact offered_artifact got_thanks leader_is_dead
+ *                            not_ready pissed_off)
+ *   item [FLAG ...] TEXT     TEXT as for a wish (blessed +2 gray dragon scale mail, 3 uncursed potions of healing,
+ *                            the Excalibur, the Amulet of Yendor). FLAGs: worn wield swap twoweap quiver lring rring
+ *                            unid (type not discovered) nobuc (BUC not known) noench (enchantment/charges not known)
+ *                            let=C (inventory letter). Worn items go on in spec order.
+ *   level WHERE [at up|down|random|X,Y]   WHERE: a special level (castle medusa valley sanctum oracle bigrm minetn
+ *                            minend soko1..soko4 wizard1..3 fakewiz1/2 juiblex orcus asmodeus baalz tower1..3 knox
+ *                            earth air fire water astral rogue), DUNGEON:N (doom, mines, sokoban, quest, ludios,
+ *                            gehennom, vlad, planes, or a dungeon's full name; N its level), or depth N (main dungeon)
+ * On an error the game is left part-built: end it. */
+
+#include <ctype.h>
+#include <string.h>
+
+#include "hack.h"
+#include "qtext.h"
+#include "nletypes.h"
+#include "nle.h"
+
+#define KEEN 20000 /* spell.c */
+#define BERR(...) (snprintf(current_nle_ctx->build_err, sizeof current_nle_ctx->build_err, __VA_ARGS__), -1)
+
+static const struct { const char *name; int prop; } bprops[] = {
+    { "fire_res", FIRE_RES }, { "cold_res", COLD_RES }, { "sleep_res", SLEEP_RES }, { "disint_res", DISINT_RES },
+    { "shock_res", SHOCK_RES }, { "poison_res", POISON_RES }, { "acid_res", ACID_RES }, { "stone_res", STONE_RES },
+    { "drain_res", DRAIN_RES }, { "sick_res", SICK_RES }, { "see_invis", SEE_INVIS }, { "telepat", TELEPAT },
+    { "warning", WARNING }, { "searching", SEARCHING }, { "infravision", INFRAVISION }, { "stealth", STEALTH },
+    { "teleport", TELEPORT }, { "teleport_control", TELEPORT_CONTROL }, { "polymorph_control", POLYMORPH_CONTROL },
+    { "regeneration", REGENERATION }, { "energy_regeneration", ENERGY_REGENERATION }, { "protection", PROTECTION },
+    { "slow_digestion", SLOW_DIGESTION }, { "fast", FAST }, { "free_action", FREE_ACTION }, { "reflecting", REFLECTING },
+    { "antimagic", ANTIMAGIC }, { "halluc_res", HALLUC_RES }, { "jumping", JUMPING }, { "invis", INVIS },
+    { "displaced", DISPLACED },
+};
+
+static const struct { const char *alias, *name; } bdungeons[] = {
+    { "doom", "The Dungeons of Doom" }, { "main", "The Dungeons of Doom" }, { "mines", "The Gnomish Mines" },
+    { "sokoban", "Sokoban" }, { "quest", "The Quest" }, { "ludios", "Fort Ludios" }, { "gehennom", "Gehennom" },
+    { "vlad", "Vlad's Tower" }, { "planes", "The Elemental Planes" },
+};
+
+static char *
+bnext(char **s)
+{
+    char *p = *s, *w;
+
+    while (*p == ' ' || *p == '\t')
+        p++;
+    if (!*p)
+        return NULL;
+    w = p;
+    while (*p && *p != ' ' && *p != '\t')
+        p++;
+    if (*p)
+        *p++ = 0;
+    *s = p;
+    return w;
+}
+
+static int
+bint(const char *w, long *v)
+{
+    char *e;
+
+    if (!w)
+        return 0;
+    *v = strtol(w, &e, 10);
+    return *e == 0;
+}
+
+static int
+bstr(const char *w, int *v)
+{
+    long n;
+
+    if (!w)
+        return 0;
+    if (!strcmp(w, "18/**")) {
+        *v = STR18(100);
+        return 1;
+    }
+    if (!strncmp(w, "18/", 3) && bint(w + 3, &n) && n >= 1 && n <= 99) {
+        *v = STR18(n);
+        return 1;
+    }
+    if (bint(w, &n) && n >= 3 && n <= 25) {
+        *v = n <= 18 ? (int) n : STR19(n);
+        return 1;
+    }
+    return 0;
+}
+
+static int
+bevent(const char *f, int v)
+{
+#define F(x) if (!strcmp(f, #x)) { u.uevent.x = v; return 1; }
+    F(minor_oracle) F(major_oracle) F(read_tribute) F(qcalled) F(qexpelled) F(qcompleted) F(uheard_tune)
+    F(uopened_dbridge) F(invoked) F(gehennom_entered) F(uhand_of_elbereth) F(udemigod) F(uvibrated)
+#undef F
+    return 0;
+}
+
+static int
+bachieve(const char *f)
+{
+#define F(x) if (!strcmp(f, #x)) { u.uachieve.x = 1; return 1; }
+    F(amulet) F(bell) F(book) F(menorah) F(enter_gehennom) F(mines_luckstone) F(finish_sokoban) F(killed_medusa)
+#undef F
+    return 0;
+}
+
+static int
+bquest(const char *f, int v)
+{
+#define F(x) if (!strcmp(f, #x)) { quest_status.x = v; return 1; }
+    F(met_leader) F(got_quest) F(first_locate) F(met_intermed) F(got_final) F(made_goal) F(met_nemesis)
+    F(killed_nemesis) F(touched_artifact) F(offered_artifact) F(got_thanks) F(leader_is_dead) F(not_ready) F(pissed_off)
+#undef F
+    return 0;
+}
+
+static int
+bskill_level(const char *w)
+{
+    static const char *const names[] = { "restricted", "unskilled", "basic", "skilled", "expert", "master", "grand master" };
+    int i;
+
+    for (i = 0; i < SIZE(names); i++)
+        if (!strcmpi(w, names[i]))
+            return i;
+    return -1;
+}
+
+/* the wish parser picks at random among the objects whose name or appearance matches ("Amulet of Yendor" is also the
+   imitation's appearance): when TEXT names an object type, parse again until it makes that type */
+static struct obj *
+bwish(char *text)
+{
+    struct obj *otmp = 0;
+    boolean wiz = wizard;
+    char copy[BUFSZ];
+    int i, tries, named = 0;
+
+    for (i = 1; i < NUM_OBJECTS; i++) {
+        const char *nm = OBJ_NAME(objects[i]);
+        if (nm && strlen(nm) >= 4 && strstri(text, nm)) {
+            named = 1;
+            break;
+        }
+    }
+    wizard = TRUE; /* the real Amulet, the invocation items and quest artifacts */
+    for (tries = 0; tries < 50; tries++) {
+        Strcpy(copy, text);
+        otmp = readobjnam(copy, (struct obj *) 0);
+        if (!otmp || otmp == &zeroobj) {
+            otmp = 0;
+            break;
+        }
+        if (!named || strstri(text, OBJ_NAME(objects[otmp->otyp])))
+            break;
+        if (otmp->oartifact)
+            artifact_exists(otmp, safe_oname(otmp), FALSE);
+        dealloc_obj(otmp);
+        otmp = 0;
+    }
+    wizard = wiz;
+    return otmp;
+}
+
+static int
+blevel(char *where, d_level *out)
+{
+    s_level *sl;
+    char *colon = strchr(where, ':');
+    int i;
+
+    if (colon) {
+        const char *dn = where;
+        long n;
+
+        *colon = 0;
+        for (i = 0; i < SIZE(bdungeons); i++)
+            if (!strcmpi(where, bdungeons[i].alias))
+                dn = bdungeons[i].name;
+        for (i = 0; i < MAXDUNGEON && dungeons[i].dname[0]; i++)
+            if (!strcmpi(dungeons[i].dname, dn))
+                break;
+        if (i == MAXDUNGEON || !dungeons[i].dname[0] || !bint(colon + 1, &n) || n < 1 || n > dungeons[i].num_dunlevs)
+            return BERR("level %s:%s: no such dungeon level", where, colon + 1);
+        out->dnum = i;
+        out->dlevel = (xchar) n;
+        return 0;
+    }
+    if ((sl = find_level(where)) != 0) {
+        *out = sl->dlevel;
+        return 0;
+    }
+    return BERR("level %s: no such special level", where);
+}
+
+/* item flags: the wear masks they ask for */
+enum { BW_WORN = 1, BW_WIELD = 2, BW_SWAP = 4, BW_QUIVER = 8, BW_LRING = 16, BW_RRING = 32, BW_TWOWEAP = 64,
+       BW_UNID = 128, BW_NOBUC = 256, BW_NOENCH = 512 };
+
+static int
+bitem(char *rest)
+{
+    int fl = 0, let = 0;
+    char *p = rest, text[BUFSZ];
+    struct obj *otmp, *o2;
+
+    for (;;) {
+        char *q = p, *e;
+        size_t len;
+
+        while (*q == ' ' || *q == '\t')
+            q++;
+        for (e = q; *e && *e != ' ' && *e != '\t'; e++)
+            ;
+        len = (size_t) (e - q);
+        if (!len)
+            return BERR("item: no text");
+#define IS(s) (len == sizeof s - 1 && !strncmp(q, s, len))
+        if (IS("worn")) fl |= BW_WORN;
+        else if (IS("wield")) fl |= BW_WIELD;
+        else if (IS("swap")) fl |= BW_SWAP;
+        else if (IS("twoweap")) fl |= BW_SWAP | BW_TWOWEAP;
+        else if (IS("quiver")) fl |= BW_QUIVER;
+        else if (IS("lring")) fl |= BW_LRING;
+        else if (IS("rring")) fl |= BW_RRING;
+        else if (IS("unid")) fl |= BW_UNID;
+        else if (IS("nobuc")) fl |= BW_NOBUC;
+        else if (IS("noench")) fl |= BW_NOENCH;
+        else if (len == 5 && !strncmp(q, "let=", 4) && letter(q[4])) let = q[4];
+        else {
+            p = q;
+            break;
+        }
+#undef IS
+        p = e;
+    }
+    Strcpy(text, p);
+    if (!(otmp = bwish(text)))
+        return BERR("item %s: the wish parser made nothing", p);
+    otmp->dknown = 1;
+    otmp->bknown = !(fl & BW_NOBUC);
+    otmp->known = !(fl & BW_NOENCH);
+    otmp->rknown = 1;
+    if (!(fl & BW_UNID))
+        discover_object(otmp->otyp, TRUE, FALSE);
+    otmp = addinv(otmp);
+    if (let && otmp->invlet != let) {
+        for (o2 = invent; o2; o2 = o2->nobj)
+            if (o2 != otmp && o2->invlet == let)
+                o2->invlet = otmp->invlet;
+        otmp->invlet = let;
+    }
+    if (fl & BW_WIELD)
+        setuwep(otmp);
+    if (fl & BW_SWAP)
+        setuswapwep(otmp);
+    if (fl & BW_TWOWEAP)
+        u.twoweap = 1;
+    if (fl & BW_QUIVER)
+        setuqwep(otmp);
+    if (fl & (BW_WORN | BW_LRING | BW_RRING)) {
+        long mask = 0L;
+
+        if (otmp->oclass == ARMOR_CLASS) {
+            static const long armcat[] = { W_ARM, W_ARMS, W_ARMH, W_ARMG, W_ARMF, W_ARMC, W_ARMU };
+            mask = armcat[objects[otmp->otyp].oc_armcat];
+        } else if (otmp->oclass == AMULET_CLASS) {
+            mask = W_AMUL;
+        } else if (otmp->oclass == RING_CLASS) {
+            mask = (fl & BW_RRING) ? RIGHT_RING : (fl & BW_LRING) ? LEFT_RING : !uleft ? LEFT_RING : RIGHT_RING;
+        } else if (otmp->otyp == BLINDFOLD || otmp->otyp == TOWEL || otmp->otyp == LENSES) {
+            Blindf_on(otmp);
+            return 0;
+        } else {
+            return BERR("item %s: cannot be worn", p);
+        }
+        if (uarm && mask == W_ARMU)
+            return BERR("item %s: a shirt goes on before body armor", p);
+        ph_wear_now(otmp, mask);
+    }
+    return 0;
+}
+
+void
+ph_build_run()
+{
+    nle_ctx_t *nle = current_nle_ctx;
+    char *buf, *line, *next, *w;
+    int pass, keep_inv = 0, keep_pet = 0, err = 0;
+    long n, m;
+    d_level target;
+    int have_target = 0, at = 0, atx = 0, aty = 0; /* at: 0 random, 1 up stairs, 2 down stairs, 3 X,Y */
+
+    nle->build_err[0] = 0;
+    buf = dupstr(nle->build_spec ? nle->build_spec : "");
+    /* pass 0: pet and inventory; 1: attributes, levels, intrinsics, skills, spells; 2: items; 3: the rest; then the level */
+    for (pass = 0; pass < 4 && !err; pass++) {
+        char *copy = dupstr(buf);
+
+        if (pass == 1) {
+            struct monst *mtmp;
+            struct obj *obj, *nobj;
+
+            if (!keep_pet)
+                for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
+                    if (!DEADMONSTER(mtmp) && mtmp->mtame)
+                        mongone(mtmp);
+            if (!keep_inv)
+                for (obj = invent; obj; obj = nobj) {
+                    nobj = obj->nobj;
+                    if (obj->owornmask)
+                        remove_worn_item(obj, FALSE);
+                    useupall(obj);
+                }
+        }
+        for (line = copy; line && !err; line = next) {
+            char *p;
+
+            next = strchr(line, '\n');
+            if (next)
+                *next++ = 0;
+            p = line;
+            while (*p == ' ' || *p == '\t')
+                p++;
+            if (*p == '#')
+                continue;
+            if (!(w = bnext(&p)))
+                continue;
+            if (!strcmp(w, "pet")) {
+                char *v = bnext(&p);
+                if (!v || (strcmp(v, "none") && strcmp(v, "keep")))
+                    err = BERR("pet: none or keep");
+                else if (pass == 0)
+                    keep_pet = !strcmp(v, "keep");
+            } else if (!strcmp(w, "clear") || !strcmp(w, "keep")) {
+                if (pass == 0)
+                    keep_inv = !strcmp(w, "keep");
+            } else if (!strcmp(w, "xl")) {
+                if (!bint(bnext(&p), &n) || n < 1 || n > MAXULEV)
+                    err = BERR("xl: 1..%d", MAXULEV);
+                else if (pass == 1)
+                    while (u.ulevel < n)
+                        pluslvl(FALSE);
+            } else if (!strcmp(w, "hp") || !strcmp(w, "pw")) {
+                int hp = (w[0] == 'h');
+                if (!bint(bnext(&p), &n) || n < 1)
+                    err = BERR("%s: CUR [MAX]", w);
+                else {
+                    char *mw = bnext(&p);
+                    m = n;
+                    if (mw && (!bint(mw, &m) || m < n))
+                        err = BERR("%s: MAX below CUR", w);
+                    else if (pass == 3) {
+                        if (hp)
+                            u.uhpmax = (int) m, u.uhp = (int) n;
+                        else
+                            u.uenmax = (int) m, u.uen = (int) n;
+                    }
+                }
+            } else if (!strcmp(w, "attr")) {
+                static const char *const an[] = { "St", "In", "Wi", "Dx", "Co", "Ch" }; /* A_STR..A_CHA */
+                char *a = bnext(&p), *v = bnext(&p);
+                int i, val;
+                long l;
+
+                for (i = 0; i < A_MAX && a && strcmp(a, an[i]); i++)
+                    ;
+                if (i == A_MAX || !a || !v)
+                    err = BERR("attr: St|Dx|Co|In|Wi|Ch VALUE");
+                else if (i == A_STR ? !bstr(v, &val) : !(bint(v, &l) && l >= 3 && l <= 25 && ((val = (int) l), 1)))
+                    err = BERR("attr %s %s: out of range", a, v);
+                else if (pass == 1)
+                    ABASE(i) = AMAX(i) = (schar) val;
+            } else if (!strcmp(w, "intrinsic")) {
+                char *v = bnext(&p);
+                int i;
+
+                for (i = 0; i < SIZE(bprops) && v && strcmp(v, bprops[i].name); i++)
+                    ;
+                if (!v || i == SIZE(bprops))
+                    err = BERR("intrinsic %s: unknown", v ? v : "");
+                else if (pass == 1)
+                    u.uprops[bprops[i].prop].intrinsic |= FROMOUTSIDE;
+            } else if (!strcmp(w, "luck") || !strcmp(w, "align") || !strcmp(w, "prayer") || !strcmp(w, "protection")
+                       || !strcmp(w, "nutrition") || !strcmp(w, "turn")) {
+                if (!bint(bnext(&p), &n))
+                    err = BERR("%s: a number", w);
+                else if (!strcmp(w, "luck") && (n < -10 || n > 10))
+                    err = BERR("luck: -10..10");
+                else if (!strcmp(w, "turn") && n < 1)
+                    err = BERR("turn: >= 1");
+                else if (pass == 3) {
+                    if (!strcmp(w, "luck"))
+                        u.uluck = (schar) n;
+                    else if (!strcmp(w, "align"))
+                        u.ualign.record = n;
+                    else if (!strcmp(w, "prayer"))
+                        u.ublesscnt = (int) n;
+                    else if (!strcmp(w, "protection")) {
+                        u.ublessed = (int) n;
+                        if (n > 0)
+                            HProtection |= FROMOUTSIDE;
+                    } else if (!strcmp(w, "nutrition"))
+                        u.uhunger = (int) n, newuhs(FALSE);
+                    else
+                        moves = monstermoves = n;
+                }
+            } else if (!strcmp(w, "skill")) {
+                /* the level is the last word; the name is everything before it ("grand master" is two) */
+                char *s = p, *end;
+                int lev, sk;
+
+                while (*s == ' ')
+                    s++;
+                end = s + strlen(s);
+                while (end > s && end[-1] == ' ')
+                    *--end = 0;
+                lev = -1;
+                {
+                    char *gm = strstr(s, " grand master");
+                    char *sp = gm && !gm[13] ? gm : strrchr(s, ' ');
+                    if (sp) {
+                        *sp = 0;
+                        lev = bskill_level(sp + 1);
+                    }
+                }
+                sk = ph_skill_index(s);
+                if (lev < 0 || sk < 0)
+                    err = BERR("skill %s: unknown skill or level", s);
+                else if (pass == 1) {
+                    P_SKILL(sk) = lev;
+                    if (P_MAX_SKILL(sk) < lev)
+                        P_MAX_SKILL(sk) = lev;
+                    P_ADVANCE(sk) = lev > P_UNSKILLED ? (lev - 1) * (lev - 1) * 20 : 0;
+                }
+            } else if (!strcmp(w, "spell")) {
+                char *s = p, *last, name[BUFSZ];
+                long keen = KEEN;
+                int i, typ = -1;
+
+                while (*s == ' ')
+                    s++;
+                if ((last = strrchr(s, ' ')) != 0 && bint(last + 1, &keen))
+                    *last = 0;
+                for (i = bases[SPBOOK_CLASS]; i < NUM_OBJECTS && objects[i].oc_class == SPBOOK_CLASS; i++)
+                    if (OBJ_NAME(objects[i]) && !strcmpi(OBJ_NAME(objects[i]), s))
+                        typ = i;
+                Strcpy(name, s);
+                if (typ < 0 || typ == SPE_BLANK_PAPER || typ == SPE_BOOK_OF_THE_DEAD || typ == SPE_NOVEL)
+                    err = BERR("spell %s: unknown", name);
+                else if (pass == 1) {
+                    for (i = 0; i < MAXSPELL && spl_book[i].sp_id != NO_SPELL && spl_book[i].sp_id != typ; i++)
+                        ;
+                    if (i == MAXSPELL)
+                        err = BERR("spell %s: no room", name);
+                    else {
+                        spl_book[i].sp_id = typ;
+                        spl_book[i].sp_lev = objects[typ].oc_level;
+                        spl_book[i].sp_know = (int) keen;
+                    }
+                }
+            } else if (!strcmp(w, "know")) {
+                if (pass == 2) {
+                    char text[BUFSZ];
+                    struct obj *o;
+
+                    Strcpy(text, p);
+                    if (!(o = bwish(text)))
+                        err = BERR("know %s: the wish parser made nothing", p);
+                    else {
+                        discover_object(o->otyp, TRUE, FALSE);
+                        dealloc_obj(o);
+                    }
+                }
+            } else if (!strcmp(w, "event") || !strcmp(w, "quest")) {
+                char *f = bnext(&p), *v = bnext(&p);
+                long val = 1;
+                int ok;
+
+                if (!f || (v && !bint(v, &val)))
+                    err = BERR("%s NAME [VALUE]", w);
+                else if (pass == 3) {
+                    ok = w[0] == 'e' ? bevent(f, (int) val) : bquest(f, (int) val);
+                    if (!ok)
+                        err = BERR("%s %s: unknown", w, f);
+                }
+            } else if (!strcmp(w, "achieve")) {
+                char *f = bnext(&p);
+                if (!f)
+                    err = BERR("achieve NAME");
+                else if (pass == 3 && !bachieve(f))
+                    err = BERR("achieve %s: unknown", f);
+            } else if (!strcmp(w, "item")) {
+                if (pass == 2)
+                    err = bitem(p);
+            } else if (!strcmp(w, "level")) {
+                char *where = bnext(&p), *a = bnext(&p), *v = bnext(&p);
+
+                if (!where)
+                    err = BERR("level WHERE [at up|down|random|X,Y]");
+                else if (!strcmp(where, "depth")) {
+                    if (!bint(a, &n) || n < 1 || n > dungeons[0].num_dunlevs)
+                        err = BERR("level depth N: 1..%d", dungeons[0].num_dunlevs);
+                    else {
+                        target.dnum = 0, target.dlevel = (xchar) n;
+                        a = v, v = bnext(&p);
+                    }
+                } else if (blevel(where, &target) < 0)
+                    err = -1;
+                if (!err && a) {
+                    if (strcmp(a, "at") || !v)
+                        err = BERR("level: at up|down|random|X,Y");
+                    else if (!strcmp(v, "up"))
+                        at = 1;
+                    else if (!strcmp(v, "down"))
+                        at = 2;
+                    else if (!strcmp(v, "random"))
+                        at = 0;
+                    else if (sscanf(v, "%d,%d", &atx, &aty) == 2 && isok(atx, aty))
+                        at = 3;
+                    else
+                        err = BERR("level at %s: up, down, random or X,Y", v);
+                }
+                have_target = !err;
+            } else {
+                err = BERR("unknown command %s", w);
+            }
+        }
+        free(copy);
+    }
+    free(buf);
+    if (!err && have_target && !on_level(&target, &u.uz)) {
+        boolean wiz = wizard;
+
+        if (In_endgame(&target) && !u.uhave.amulet)
+            err = BERR("level: the planes need the Amulet of Yendor in the kit");
+        else {
+            wizard = wiz || In_endgame(&target); /* goto_level sends anyone else to the Plane of Earth first */
+            goto_level(&target, at == 1 || at == 2, FALSE, FALSE);
+            wizard = wiz;
+        }
+    }
+    if (!err && have_target) {
+        if (at == 1 && xupstair)
+            u_on_upstairs();
+        else if (at == 2 && xdnstair)
+            u_on_dnstairs();
+        else if (at == 3) {
+            if (!goodpos(atx, aty, &youmonst, 0))
+                err = BERR("level at %d,%d: not a place to stand", atx, aty);
+            else
+                teleds(atx, aty, FALSE);
+        }
+    }
+    set_moreluck();
+    find_ac();
+    (void) encumber_msg();
+    context.botl = 1;
+    update_inventory();
+    vision_full_recalc = 1;
+    docrt();
+    nle->build_state = err ? 3 : 2;
+}

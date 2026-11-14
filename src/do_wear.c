@@ -2878,3 +2878,24 @@ boolean only_if_known_cursed; /* ignore covering unless known to be cursed */
 }
 
 /*do_wear.c*/
+
+/* PufferHack start states (ph_build.c): put a carried item on at once, with the effects wearing it has in play */
+void
+ph_wear_now(obj, mask)
+struct obj *obj;
+long mask;
+{
+    setworn(obj, mask);
+    switch (mask) {
+    case W_ARM: (void) Armor_on(); break;
+    case W_ARMC: (void) Cloak_on(); break;
+    case W_ARMH: (void) Helmet_on(); break;
+    case W_ARMG: (void) Gloves_on(); break;
+    case W_ARMF: (void) Boots_on(); break;
+    case W_ARMS: (void) Shield_on(); break;
+    case W_ARMU: (void) Shirt_on(); break;
+    case W_AMUL: Amulet_on(); break;
+    case LEFT_RING:
+    case RIGHT_RING: Ring_on(obj); break;
+    }
+}

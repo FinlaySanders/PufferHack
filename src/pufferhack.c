@@ -158,6 +158,10 @@ ph_end(ph_game *game)
         remove_vardir(dir);
 }
 int ph_in_getpos(ph_game *game) { return nle_in_getpos(G(game)); }
+int ph_build(ph_game *game, ph_obs *obs, const char *spec, char *err, size_t errlen)
+{
+    return nle_build(G(game), (nle_obs *) obs, spec, err, errlen);
+}
 
 void ph_set_seed(ph_game *game, unsigned long core, unsigned long disp, int reseed, unsigned long lgen)
 {

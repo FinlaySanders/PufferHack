@@ -112,6 +112,13 @@ void ph_end(ph_game *game);
 /* 0 at a normal prompt; 1 getpos needs a position ('@' then '.' picks the hero's square); 2 ESC aborts it */
 int ph_in_getpos(ph_game *game);
 
+/* start states: rebuild the hero of a game waiting for a command (right after ph_start, say) from SPEC, one command per
+   line (src/ph_build.c lists them): experience level, HP/Pw, attributes, intrinsics, skills, spells, luck, alignment, the
+   kit (wish texts with wear flags), discoveries, progress flags, then the level to stand on. obs receives the observation
+   after the build. 0 when built; -1 with the reason in err (the game is then part-built: end it). The usual next steps
+   are ph_ckpt_save, and for each episode ph_ckpt_load + ph_set_seed. */
+int ph_build(ph_game *game, ph_obs *obs, const char *spec, char *err, size_t errlen);
+
 void ph_set_seed(ph_game *game, unsigned long core, unsigned long disp, int reseed, unsigned long lgen);
 void ph_get_seed(ph_game *game, unsigned long *core, unsigned long *disp, int *reseed, unsigned long *lgen, int *use_lgen);
 

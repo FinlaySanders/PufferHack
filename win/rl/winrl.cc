@@ -1021,7 +1021,12 @@ int
 NetHackRL::getch_method()
 {
     fill_obs(nle_get_obs());
-    return getch_key(((nle_obs *) nle_yield(TRUE))->action);
+    int a = ((nle_obs *) nle_yield(TRUE))->action;
+    if (a == PH_BUILD_KEY) { /* ph_build: rebuild the hero here, inside the game, then redraw (^R takes no time) */
+        ph_build_run();
+        return 0x12;
+    }
+    return getch_key(a);
 }
 
 /* a key with no window port (an options error waits for one before init_nhwindows): stock's fill_obs on its null instance

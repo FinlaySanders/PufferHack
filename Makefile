@@ -160,6 +160,8 @@ test: all
 	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/smoke tests/smoke.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
 	touch $(BUILD)/test/stamp && ls -d $${TMPDIR:-/dev/shm}/pufferhack-* 2>/dev/null | sort > $(BUILD)/test/vardirs.before; true
 	TMPDIR= $(BUILD)/test/smoke $(abspath $(BUILD))/dat $(BUILD)/test/nhrc
+	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/build tests/build.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
+	TMPDIR= $(BUILD)/test/build $(abspath $(BUILD))/dat $(BUILD)/test/nhrc
 	test -z "$$(find $(BUILD)/dat -newer $(BUILD)/test/stamp)" || { echo "FAIL: the game wrote into the data directory"; exit 1; }
 	ls -d /dev/shm/pufferhack-* /tmp/pufferhack-* 2>/dev/null | sort | comm -13 $(BUILD)/test/vardirs.before - | \
 	  { ! grep . || { echo "FAIL: a private game directory was left behind"; exit 1; }; }
