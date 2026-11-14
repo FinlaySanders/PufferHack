@@ -1270,6 +1270,9 @@ int after; /* this is extra fast monster movement */
             return 1;
         if (m_digweapon_check(mtmp, nix,niy))
             return 0;
+        /* the ranged attack above can put a monster on the chosen square (a split pudding): stay */
+        if (MON_AT(nix, niy))
+            return 0;
 
         /* insert a worm_move() if worms ever begin to eat things */
         wasseen = canseemon(mtmp);
