@@ -1702,3 +1702,43 @@ init_linux_cons()
 #endif
 }
 #endif /* __linux__ */
+/* debugging: the level's monster grid and list agree (every grid monster is on fmon at its square with a mons[] species, every
+ * fmon monster with a square is in the grid). 0, or the first violation written to buf */
+int
+nle_check_monsters(nle_ctx_t *nle, char *buf, size_t len)
+{
+    struct nh_ctx *saved = nh_cur;
+    struct monst *m, *g;
+    int x, y, bad = 0;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    for (x = 1; x < COLNO && !bad; x++)
+        for (y = 0; y < ROWNO && !bad; y++) {
+            if (!(g = NH_MON_CELL(x, y)))
+                continue;
+            for (m = fmon; m && m != g; m = m->nmon)
+                ;
+            if (!m) {
+                snprintf(buf, len, "grid %d,%d holds %p, not on fmon (turn %ld, dnum %d dlevel %d)", x, y, (void *) g, moves,
+                         u.uz.dnum, u.uz.dlevel);
+                bad = 1;
+            } else if (g->data < &mons[0] || g->data >= &mons[NUMMONS]
+                       || ((g->mx != x || g->my != y) && g->data != &mons[PM_LONG_WORM])) {
+                snprintf(buf, len, "grid %d,%d monster %p data %p at %d,%d (turn %ld)", x, y, (void *) g, (void *) g->data, g->mx,
+                         g->my, moves);
+                bad = 1;
+            }
+        }
+    for (m = fmon; m && !bad; m = m->nmon) {
+        if (m->data < &mons[0] || m->data >= &mons[NUMMONS]) {
+            snprintf(buf, len, "fmon %p data %p (turn %ld)", (void *) m, (void *) m->data, moves);
+            bad = 1;
+        } else if (!DEADMONSTER(m) && m->mx && isok(m->mx, m->my) && NH_MON_CELL(m->mx, m->my) != m && m != u.usteed) {
+            snprintf(buf, len, "fmon %s at %d,%d not in the grid (holds %p, turn %ld)", m->data->mname, m->mx, m->my,
+                     (void *) NH_MON_CELL(m->mx, m->my), moves);
+            bad = 1;
+        }
+    }
+    nh_cur = saved;
+    return bad;
+}

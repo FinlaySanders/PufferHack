@@ -25,7 +25,7 @@
 #include "tmt.h"
 
 #define CKPT_MAGIC 0x4b43484eU
-#define CKPT_VERSION 18
+#define CKPT_VERSION 19
 #define SCRATCH MAXLINFO
 
 enum { P_NULL, P_CTX, P_LIB, P_SLOT, P_HEAP };
@@ -36,6 +36,7 @@ struct ckpt_hdr {
     unsigned long time_seed;
     int time_seed_is_set, fix_moon_phase;
     int nhversion; /* nle_settings.version: the loaded game goes on playing the NetHack it was saved in */
+    uint64_t lib_sig; /* the library build that saved it (pointers into the library are stored as offsets from its base) */
     uint32_t options; /* nle_options_id(): a load into a game started with other options is refused */
     long rl_blstats[NLE_BLSTATS_SIZE], rl_cond, rl_status_sig[NLE_RL_STATUS_SIG];
     struct nle_rl_inv_ckpt rl_inv;
@@ -84,6 +85,7 @@ extern void nle_rl_map_resolve(void);
 extern void nle_vt_callback(tmt_msg_t, TMT *, const void *, void *);
 
 static uintptr_t lib_base, lib_size;
+static uint64_t lib_sig; /* FNV-1a of the library's read-only segments: a checkpoint is valid only in the build that saved it */
 enum { A_RELOC, A_KEEP, A_SKIP };
 static unsigned char *keep_ptr, *keep_whole, *ptr_byte, *ptr_act;
 static unsigned *run_off, *run_len, nrun; /* non-pointer bytes outside kept fields, put back after restore */
@@ -140,10 +142,20 @@ lib_cb(struct dl_phdr_info *info, size_t size, void *data)
     (void) size, (void) data;
     if (info->dlpi_addr != lib_base)
         return 0;
-    for (i = 0; i < info->dlpi_phnum; i++)
-        if (info->dlpi_phdr[i].p_type == PT_LOAD
-            && info->dlpi_phdr[i].p_vaddr + info->dlpi_phdr[i].p_memsz > lib_size)
+    lib_sig = 1469598103934665603ULL;
+    for (i = 0; i < info->dlpi_phnum; i++) {
+        if (info->dlpi_phdr[i].p_type != PT_LOAD)
+            continue;
+        if (info->dlpi_phdr[i].p_vaddr + info->dlpi_phdr[i].p_memsz > lib_size)
             lib_size = info->dlpi_phdr[i].p_vaddr + info->dlpi_phdr[i].p_memsz;
+        if (!(info->dlpi_phdr[i].p_flags & PF_W)) {
+            const unsigned char *b = (const unsigned char *) (lib_base + info->dlpi_phdr[i].p_vaddr);
+            size_t n = info->dlpi_phdr[i].p_filesz, j;
+
+            for (j = 0; j < n; j++)
+                lib_sig = (lib_sig ^ b[j]) * 1099511628211ULL;
+        }
+    }
     return 1;
 }
 
@@ -857,6 +869,7 @@ nle_ckpt_save_into(nle_ctx_t *nle, void **buf, size_t *cap)
     live_get(&live, nh, ledger_no(&u.uz));
     memset(&h, 0, sizeof h);
     h.magic = CKPT_MAGIC, h.version = CKPT_VERSION, h.ctx_size = sizeof *nh;
+    h.lib_sig = lib_sig;
     h.nptr = nh_ckpt_nptr, h.nslot = nh_ckpt_nslot;
     h.ledger = ledger_no(&u.uz), h.underfoot = nle_rl_ckpt_get(h.rl_blstats, &h.rl_cond, h.rl_status_sig, &h.rl_inv);
     h.toplin = ttyDisplay ? ttyDisplay->toplin : 0;
@@ -956,6 +969,8 @@ nle_ckpt_load(nle_ctx_t *nle, const void *blob, size_t len)
     if (h.magic != CKPT_MAGIC || h.version != CKPT_VERSION || h.ctx_size != sizeof *nh
         || h.nptr != nh_ckpt_nptr || h.nslot != nh_ckpt_nslot)
         return 3;
+    if (h.lib_sig != lib_sig)
+        return 9; /* another build of the library: its offsets would point elsewhere in this one */
     if (h.options != nle_options_id(nle))
         return 8; /* the target keeps its own option structures (keep_fields): the image's would meet the target's */
     if (!(img = take(&r, sizeof *nh)) || !(cls = take(&r, nh_ckpt_nptr)))

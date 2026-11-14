@@ -122,7 +122,8 @@ int ph_build(ph_game *game, ph_obs *obs, const char *spec, char *err, size_t err
 void ph_set_seed(ph_game *game, unsigned long core, unsigned long disp, int reseed, unsigned long lgen);
 void ph_get_seed(ph_game *game, unsigned long *core, unsigned long *disp, int *reseed, unsigned long *lgen, int *use_lgen);
 
-/* checkpoints: save at a command prompt, load into a started game with the same options */
+/* checkpoints: save at a command prompt, load into a started game with the same options and the same build of this library
+   (pointers into it are stored as offsets: another build refuses with 9, other options with 8) */
 void *ph_ckpt_save(ph_game *game, size_t *len);
 size_t ph_ckpt_save_into(ph_game *game, void **buf, size_t *cap);
 int ph_ckpt_load(ph_game *game, const void *buf, size_t len);
