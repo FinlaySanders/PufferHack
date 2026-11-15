@@ -22,6 +22,9 @@
  *                            uheard_tune uopened_dbridge invoked gehennom_entered uhand_of_elbereth udemigod uvibrated)
  *   achieve NAME             u.uachieve field (amulet bell book menorah enter_gehennom mines_luckstone finish_sokoban
  *                            killed_medusa)
+ *   killed NAME              a unique monster the hero has already killed (born, died, extinct: a special level made
+ *                            later leaves it out, as for the Medusa a hero below her level has passed); Medusa also
+ *                            sets killed_medusa
  *   quest NAME [V]           quest_status field (met_leader got_quest first_locate met_intermed got_final made_goal
  *                            met_nemesis killed_nemesis touched_artifact offered_artifact got_thanks leader_is_dead
  *                            not_ready pissed_off)
@@ -134,6 +137,23 @@ bachieve(const char *f)
     F(amulet) F(bell) F(book) F(menorah) F(enter_gehennom) F(mines_luckstone) F(finish_sokoban) F(killed_medusa)
 #undef F
     return 0;
+}
+
+static int
+bkilled(const char *f)
+{
+    int m = name_to_mon(f);
+
+    if (m < LOW_PM || !(mons[m].geno & G_UNIQ))
+        return 0;
+    if (mvitals[m].born < 1)
+        mvitals[m].born = 1;
+    if (mvitals[m].died < 1)
+        mvitals[m].died = 1;
+    mvitals[m].mvflags |= G_EXTINCT;
+    if (m == PM_MEDUSA)
+        u.uachieve.killed_medusa = 1;
+    return 1;
 }
 
 static int
@@ -533,6 +553,13 @@ ph_build_run()
                     err = BERR("achieve NAME");
                 else if (pass == 3 && !bachieve(f))
                     err = BERR("achieve %s: unknown", f);
+            } else if (!strcmp(w, "killed")) {
+                while (*p == ' ' || *p == '\t')
+                    p++;
+                if (!*p)
+                    err = BERR("killed NAME");
+                else if (pass == 3 && !bkilled(p))
+                    err = BERR("killed %s: not a unique monster", p);
             } else if (!strcmp(w, "skipbad")) {
                 skipbad = 1;
             } else if (!strcmp(w, "item")) {

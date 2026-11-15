@@ -187,6 +187,37 @@ main(int argc, char **argv)
         CHECK(!bad, "castle arrivals with two on one square: %d", bad);
     }
 
+    /* killed Medusa: a hero at the Castle who climbs to Medusa's level and attacks around him is not stoned by her gaze */
+    {
+        int stoned[2] = { 0, 0 };
+        for (int k = 0; k < 16; k++)
+            for (int with = 0; with < 2; with++) {
+                ph_config c2 = cfg;
+                c2.seed_core = 2000 + k;
+                ph_game *g2 = start(&c2);
+                if (!g2)
+                    break;
+                rc = ph_build(g2, &obs, with ? "xl 20\nkilled Medusa\nlevel castle at up\n" : "xl 20\nlevel castle at up\n", err, sizeof err);
+                CHECK(rc == 0, "castle build: %s", err);
+                static const char keys[] = "<FhFjFkFlFyFuFbFnssss";
+                for (int i = 0; keys[i] && !obs.done && !strstr((char *) msg, "turn to stone"); i++) {
+                    while ((misc[0] || misc[1] || misc[2]) && !obs.done && !strstr((char *) msg, "turn to stone")) {
+                        obs.action = misc[2] ? '\r' : '\033';
+                        g2 = ph_step(g2, &obs);
+                    }
+                    obs.action = keys[i];
+                    g2 = ph_step(g2, &obs);
+                }
+                stoned[with] += !!strstr((char *) msg, "Medusa's gaze");
+                ph_end(g2);
+            }
+        CHECK(stoned[0] > 0 && stoned[1] == 0, "stoned by Medusa on arrival: %d of 16 without 'killed Medusa', %d with", stoned[0], stoned[1]);
+    }
+    g = start(&cfg);
+    rc = ph_build(g, &obs, "killed newt\n", err, sizeof err);
+    CHECK(rc == -1 && strstr(err, "not a unique"), "killed newt: %d %s", rc, err);
+    ph_end(g);
+
     /* refusals */
     g = start(&cfg);
     rc = ph_build(g, &obs, "frobnicate 3\n", err, sizeof err);
