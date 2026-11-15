@@ -1743,7 +1743,8 @@ nle_check_monsters(nle_ctx_t *nle, char *buf, size_t len)
         extern int nle_check_worms(char *, size_t);
         bad = nle_check_worms(buf, len);
     }
-    if (!bad && !u.uswallow && isok(u.ux, u.uy) && (m = NH_MON_CELL(u.ux, u.uy)) != 0 && m != u.usteed) {
+    if (!bad && !u.uswallow && !iflags.save_uswallow /* detection's map view clears u.uswallow */ && isok(u.ux, u.uy)
+        && (m = NH_MON_CELL(u.ux, u.uy)) != 0 && m != u.usteed) {
         snprintf(buf, len, "%s on the hero's square %d,%d", m->data ? m->data->mname : "?", u.ux, u.uy);
         bad = 1;
     }
