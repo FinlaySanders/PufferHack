@@ -20,6 +20,8 @@ int main(int argc, char **argv)
     cfg.seeded = 1;
     cfg.seed_core = 1;
     cfg.seed_disp = 2;
+    cfg.seeded_clock = 1; /* the real clock changes the game at midnight (undead), at night and by moon phase */
+    cfg.clock_seed = 12345;
     obs.blstats = blstats;
     obs.message = msg;
     long turns[2];
