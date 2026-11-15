@@ -2482,6 +2482,8 @@ register struct monst *mtmp;
                 You("smell smoke.");
             if (is_ice(mtmp->mx, mtmp->my))
                 melt_ice(mtmp->mx, mtmp->my, (char *) 0);
+            if (DEADMONSTER(mtmp)) /* drowned in the melted ice (NetHack 3.7) */
+                trapkilled = TRUE;
             if (see_it && t_at(mtmp->mx, mtmp->my))
                 seetrap(trap);
             break;
