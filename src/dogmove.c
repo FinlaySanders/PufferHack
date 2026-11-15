@@ -1251,6 +1251,9 @@ int after; /* this is extra fast monster movement */
                 }
             }
         }
+        /* the ranged attack moved the pet (engulfing the hero, a retaliation's teleport): it has moved, stay */
+        if (mtmp->mx != omx || mtmp->my != omy)
+            return 0;
     }
 
  newdogpos:
