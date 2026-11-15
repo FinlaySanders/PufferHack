@@ -663,6 +663,10 @@ resurrect()
                 if (mtmp->mcanmove && !mtmp->msleeping) {
                     *mmtmp = mtmp->nmon;
                     mon_arrive(mtmp, TRUE);
+                    /* arriving "with you" can put him on the hero's square, which only a level change resolves (NetHack 3.7
+                       places him near the hero) */
+                    if (mtmp->mx == u.ux && mtmp->my == u.uy)
+                        mnexto(mtmp);
                     /* note: there might be a second Wizard; if so,
                        he'll have to wait til the next resurrection */
                     break;
