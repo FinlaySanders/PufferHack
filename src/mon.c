@@ -847,7 +847,7 @@ int
 NH_CYC(movemon)()
 {
     PH_SCOPE(PH_MON);
-    register struct monst *mtmp, *nh_ln = (struct monst *) 0;
+    register struct monst *mtmp, *nh_ln = (struct monst *) 0, *nh_pv = (struct monst *) 0, *nh_cm = (struct monst *) 0;
     register boolean somebody_can_move = FALSE;
     int nh_ai = 0, nh_keep = 0; /* v2.2b: array mode while the movers invariant holds (nh_movers_valid only falls during a pass) */
 
@@ -888,6 +888,7 @@ NH_CYC(movemon)()
             break;
         }
         nh_ln = mtmp->nmon; /* list mode's next, and array mode's continuation */
+        nh_pv = nh_cm, nh_cm = mtmp;
         { /* v1.8: the next monster, no semantic effect (array mode: nh_ai < nh_movers_n <= 128, the slot after the last is stale) */
             const char *pf = nh_movers_valid ? (const char *) nh_movers[nh_ai + 1] : (const char *) nh_ln;
             __builtin_prefetch(pf); __builtin_prefetch(pf + 64);
@@ -909,6 +910,17 @@ NH_CYC(movemon)()
         }
         if (DEADMONSTER(mtmp))
             continue;
+        if (!mtmp->mx) {
+            /* NetHack 3.7 (mon_offmap): the previous monster's turn sent this one off the level (mnearto's
+               deal_with_overcrowding); stock moved it anyway and went on down migrating_mons */
+            struct monst *m2 = fmon;
+
+            while (m2 && m2 != nh_pv)
+                m2 = m2->nmon;
+            nh_ln = m2 ? m2->nmon : (struct monst *) 0;
+            nh_cm = nh_pv;
+            continue;
+        }
 
         /* Find a monster that we have not treated yet. */
         if (mtmp->movement < NORMAL_SPEED)
