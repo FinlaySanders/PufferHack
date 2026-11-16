@@ -218,6 +218,34 @@ main(int argc, char **argv)
     CHECK(rc == -1 && strstr(err, "not a unique"), "killed newt: %d %s", rc, err);
     ph_end(g);
 
+    /* levelseed: two different kits made with the same levelseed arrive on the same Castle; without it the levels differ */
+    {
+        static short ga[PH_ROWS * PH_COLS], gb[PH_ROWS * PH_COLS];
+        const char *ka = "xl 14\nitem uncursed wand of cold (0:8)\nitem 2 uncursed food rations\n",
+                   *kb = "xl 14\nitem uncursed ring of levitation\nitem 4 blessed potions of full healing\nitem uncursed wand of striking (0:8)\n";
+        char spec[512];
+        int same[2] = { 0, 0 };
+        for (int k = 0; k < 8; k++)
+            for (int with = 0; with < 2; with++) {
+                short *gs[2] = { ga, gb };
+                for (int v = 0; v < 2; v++) {
+                    ph_config c2 = cfg;
+                    c2.seed_core = 3000 + k;
+                    ph_game *g2 = start(&c2);
+                    if (!g2)
+                        break;
+                    obs.glyphs = gs[v];
+                    snprintf(spec, sizeof spec, "%s%slevel castle at up\n", v ? kb : ka, with ? "levelseed 4242\n" : "");
+                    rc = ph_build(g2, &obs, spec, err, sizeof err);
+                    CHECK(rc == 0, "levelseed build: %s", err);
+                    obs.glyphs = NULL;
+                    ph_end(g2);
+                }
+                same[with] += !memcmp(ga, gb, sizeof ga);
+            }
+        CHECK(same[1] == 8 && same[0] < 8, "same arrival map: %d of 8 with levelseed, %d of 8 without", same[1], same[0]);
+    }
+
     /* refusals */
     g = start(&cfg);
     rc = ph_build(g, &obs, "frobnicate 3\n", err, sizeof err);

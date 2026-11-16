@@ -22,6 +22,7 @@
  *                            uheard_tune uopened_dbridge invoked gehennom_entered uhand_of_elbereth udemigod uvibrated)
  *   achieve NAME             u.uachieve field (amulet bell book menorah enter_gehennom mines_luckstone finish_sokoban
  *                            killed_medusa)
+ *   levelseed N              the level is made from this RNG seed whatever the kit before it (same N, same level)
  *   killed NAME              a unique monster the hero has already killed (born, died, extinct: a special level made
  *                            later leaves it out, as for the Medusa a hero below her level has passed); Medusa also
  *                            sets killed_medusa
@@ -352,6 +353,8 @@ ph_build_run()
     long n, m;
     d_level target;
     int have_target = 0, at = 0, atx = 0, aty = 0; /* at: 0 random, 1 up stairs, 2 down stairs, 3 X,Y */
+    int have_lseed = 0;
+    unsigned long lseed = 0;
 
     nle->build_err[0] = 0;
     skipped[0] = 0;
@@ -553,6 +556,15 @@ ph_build_run()
                     err = BERR("achieve NAME");
                 else if (pass == 3 && !bachieve(f))
                     err = BERR("achieve %s: unknown", f);
+            } else if (!strcmp(w, "levelseed")) {
+                char *v = bnext(&p);
+
+                if (!v || sscanf(v, "%lu", &lseed) != 1)
+                    err = BERR("levelseed N");
+                else if (nh_cur->g_nlernd_c_lgen_initialised)
+                    err = BERR("levelseed: the game has its own level-generation seed");
+                else
+                    have_lseed = 1;
             } else if (!strcmp(w, "killed")) {
                 while (*p == ' ' || *p == '\t')
                     p++;
@@ -635,6 +647,10 @@ ph_build_run()
             err = BERR("level: the planes need the Amulet of Yendor in the kit");
         else {
             wizard = wiz || In_endgame(&target); /* goto_level sends anyone else to the Plane of Earth first */
+            if (have_lseed) {
+                set_random(lseed, rn2);
+                set_random(lseed ^ 0x9E3779B97F4A7C15UL, rn2_on_display_rng);
+            }
             goto_level(&target, at == 1 || at == 2, FALSE, FALSE);
             wizard = wiz;
         }
