@@ -1702,6 +1702,38 @@ init_linux_cons()
 #endif
 }
 #endif /* __linux__ */
+/* debugging: an FNV-1a digest of the current level as made (terrain, monsters, floor objects, traps), so two builds can be
+ * checked for the same level */
+unsigned long
+nle_level_digest(nle_ctx_t *nle)
+{
+    struct nh_ctx *saved = nh_cur;
+    unsigned long h = 1469598103934665603UL;
+    struct monst *m;
+    struct obj *o;
+    struct trap *t;
+    int x, y;
+
+#define DIG(v) (h = (h ^ (unsigned long) (v)) * 1099511628211UL)
+    nh_cur = (struct nh_ctx *) nle->nh;
+    for (x = 1; x < COLNO; x++)
+        for (y = 0; y < ROWNO; y++)
+            DIG(level.locations[x][y].typ);
+    for (m = fmon; m; m = m->nmon)
+        if (!DEADMONSTER(m) && m != u.usteed) {
+            DIG(monsndx(m->data)); DIG(m->mx); DIG(m->my); DIG(m->mhpmax); DIG(m->m_lev); DIG(m->mpeaceful); DIG(m->msleeping);
+        }
+    for (o = fobj; o; o = o->nobj) {
+        DIG(o->otyp); DIG(o->ox); DIG(o->oy); DIG(o->quan); DIG(o->spe); DIG(o->blessed); DIG(o->cursed);
+    }
+    for (t = ftrap; t; t = t->ntrap) {
+        DIG(t->ttyp); DIG(t->tx); DIG(t->ty);
+    }
+#undef DIG
+    nh_cur = saved;
+    return h;
+}
+
 /* debugging: the level's monster grid and list agree (every grid monster is on fmon at its square with a mons[] species, every
  * fmon monster with a square is in the grid, long worms own exactly their segments' cells). 0, or the first violation written to buf */
 int
