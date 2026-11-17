@@ -490,6 +490,77 @@ static const char styluses[] = { ALL_CLASSES, ALLOW_NONE,
  * moonstone  -  6      (orthoclase)    * amber      -  2-2.5
  */
 
+/* PufferHack (DEVIATIONS X-engraveid): what an engrave-test shows, used as a player would. A message only one wand type
+   gives identifies the type; a message a few types share names the type with its candidates (as #call would), and the
+   type is identified as soon as every other candidate is known. No message proves nothing: an empty wand writes like a
+   stick. */
+static const char *const engr_tags[] = { "sleep or death", "teleportation, cancellation or make invisible",
+                                         "teleportation, cancellation, make invisible or cold" };
+static const short engr_sets[][5] = { { WAN_SLEEP, WAN_DEATH, 0 },
+                                      { WAN_TELEPORTATION, WAN_CANCELLATION, WAN_MAKE_INVISIBLE, 0 },
+                                      { WAN_TELEPORTATION, WAN_CANCELLATION, WAN_MAKE_INVISIBLE, WAN_COLD, 0 } };
+
+static int
+engr_tag_of(otyp)
+int otyp;
+{
+    int t;
+
+    if (objects[otyp].oc_uname)
+        for (t = 0; t < SIZE(engr_tags); t++)
+            if (!strcmp(objects[otyp].oc_uname, engr_tags[t]))
+                return t;
+    return -1;
+}
+
+/* candidates of set t not yet known; *last = one of them */
+static int
+engr_left(t, last)
+int t, *last;
+{
+    int i, n = 0;
+
+    for (i = 0; engr_sets[t][i]; i++)
+        if (!objects[engr_sets[t][i]].oc_name_known)
+            n++, *last = engr_sets[t][i];
+    return n;
+}
+
+/* the engrave-test of wand obj showed the message of set t (-1: a message only its own type gives) */
+static void
+engr_tell(obj, t)
+struct obj *obj;
+int t;
+{
+    int otyp = obj->otyp, t0 = engr_tag_of(otyp), last = 0;
+
+    if (objects[otyp].oc_name_known || Blind)
+        return;
+    if (t >= 0 && t0 >= 0 && t0 != t)
+        t = (t0 == 1 && t == 2) ? 1 : (t0 == 2 && t == 1) ? 1 : t; /* the sets nest: keep the smaller */
+    if (t < 0 || engr_left(t, &last) == 1) {
+        learnwand(obj);
+        if (objects[otyp].oc_name_known)
+            more_experienced(0, 10);
+        return;
+    }
+    if (objects[otyp].oc_uname)
+        free((genericptr_t) objects[otyp].oc_uname);
+    objects[otyp].oc_uname = dupstr(engr_tags[t]);
+    discover_object(otyp, FALSE, FALSE);
+}
+
+/* a type became known: a tagged wand type whose other candidates are now all known is identified */
+void
+engr_deduce_recheck()
+{
+    int otyp, t, last = 0;
+
+    for (otyp = bases[WAND_CLASS]; otyp < NUM_OBJECTS && objects[otyp].oc_class == WAND_CLASS; otyp++)
+        if (!objects[otyp].oc_name_known && (t = engr_tag_of(otyp)) >= 0 && engr_left(t, &last) == 1 && last == otyp)
+            makeknown(otyp);
+}
+
 /* return 1 if action took 1 (or more) moves, 0 if error or aborted */
 int
 doengrave()
@@ -755,17 +826,21 @@ doengrave()
             case WAN_CANCELLATION:
             case WAN_MAKE_INVISIBLE:
                 if (oep && oep->engr_type != HEADSTONE) {
-                    if (!Blind)
+                    if (!Blind) {
                         pline_The("engraving on the %s vanishes!",
                                   surface(u.ux, u.uy));
+                        engr_tell(otmp, oep->engr_type == BURN ? 2 : 1);
+                    }
                     dengr = TRUE;
                 }
                 break;
             case WAN_TELEPORTATION:
                 if (oep && oep->engr_type != HEADSTONE) {
-                    if (!Blind)
+                    if (!Blind) {
                         pline_The("engraving on the %s vanishes!",
                                   surface(u.ux, u.uy));
+                        engr_tell(otmp, oep->engr_type == BURN ? 2 : 1);
+                    }
                     teleengr = TRUE;
                 }
                 break;
@@ -933,8 +1008,11 @@ doengrave()
     if (*buf) {
         make_engr_at(u.ux, u.uy, buf, moves, type);
         u.nle_engr_blind = 1; u.nle_engr_bx = u.ux; u.nle_engr_by = u.uy; u.nle_engr_last = 1; u.nle_engr_wiped = 0; /* unread since written */
-        if (!Blind)
+        if (!Blind) {
             pline_The("engraving now reads: \"%s\".", buf);
+            if (zapwand && otmp && otmp->otyp == WAN_POLYMORPH)
+                engr_tell(otmp, -1);
+        }
         ptext = FALSE;
     }
     if (zapwand && (otmp->spe < 0)) {
@@ -1185,8 +1263,18 @@ doengrave()
     make_engr_at(u.ux, u.uy, buf, moves - multi, type);
     u.nle_engr_blind = 1; u.nle_engr_bx = u.ux; u.nle_engr_by = u.uy; u.nle_engr_last = 1; u.nle_engr_wiped = 0; /* unread since written */
 
-    if (post_engr_text[0])
+    if (post_engr_text[0]) {
         pline("%s", post_engr_text);
+        if (zapwand && otmp && otmp->oclass == WAND_CLASS)
+            switch (otmp->otyp) {
+            case WAN_STRIKING: case WAN_SLOW_MONSTER: case WAN_SPEED_MONSTER: case WAN_MAGIC_MISSILE: case WAN_COLD:
+                engr_tell(otmp, -1);
+                break;
+            case WAN_SLEEP: case WAN_DEATH:
+                engr_tell(otmp, 0);
+                break;
+            }
+    }
     if (doblind && !resists_blnd(&youmonst)) {
         You("are blinded by the flash!");
         make_blinded((long) rnd(50), FALSE);

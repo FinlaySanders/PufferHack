@@ -1772,6 +1772,7 @@ E void NDECL(oinit);
 E void FDECL(savenames, (int, int));
 E void FDECL(restnames, (int));
 E void FDECL(discover_object, (int, BOOLEAN_P, BOOLEAN_P));
+E void NDECL(engr_deduce_recheck);
 E void FDECL(undiscover_object, (int));
 E int NDECL(dodiscovered);
 E int NDECL(doclassdisco);
