@@ -122,7 +122,7 @@ pick_move:
     }
 
     if (nix != omx || niy != omy) {
-        if (MON_AT(nix, niy))
+        if (MON_AT(nix, niy) || (nix == u.ux && niy == u.uy)) /* NetHack 3.7: a confused priest or shopkeeper may pick the hero's square */
             return 0;
         remove_monster(omx, omy);
         place_monster(mtmp, nix, niy);
