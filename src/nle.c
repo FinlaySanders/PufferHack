@@ -961,26 +961,18 @@ extern int nle_shuffled_glyph_c(int glyph); /* winrl.cc */
 int
 nle_app_index(int otyp)
 {
-    static short idx[NUM_OBJECTS + 1];
-    static int built;
+    /* obj_shuffle_range's groups as constants (no shared table: games run on several threads) */
+    static const short lo[] = { HELMET, CLOAK_OF_PROTECTION, LEATHER_GLOVES, SPEED_BOOTS, RIN_ADORNMENT, AMULET_OF_ESP,
+                                POT_GAIN_ABILITY, SCR_ENCHANT_ARMOR, SPE_DIG, WAN_LIGHT },
+                       hi[] = { HELM_OF_TELEPATHY, CLOAK_OF_DISPLACEMENT, GAUNTLETS_OF_DEXTERITY, LEVITATION_BOOTS,
+                                AMULET_OF_ESP - 1, FAKE_AMULET_OF_YENDOR - 1, POT_WATER - 1, SCR_BLANK_PAPER - 1,
+                                SPE_BLANK_PAPER - 1, WAN_LIGHT + 26 };
+    int k, n = 0;
 
-    if (!built) {
-        static const int groups[] = { HELMET, CLOAK_OF_PROTECTION, LEATHER_GLOVES, SPEED_BOOTS, -RING_CLASS, -AMULET_CLASS,
-                                      -POTION_CLASS, -SCROLL_CLASS, -SPBOOK_CLASS, -WAND_CLASS };
-        int k, t, lo, hi, n = 0;
-
-        for (t = 0; t <= NUM_OBJECTS; t++)
-            idx[t] = -1;
-        for (k = 0; k < SIZE(groups); k++) {
-            obj_shuffle_range(groups[k] < 0 ? bases[-groups[k]] : groups[k], &lo, &hi);
-            for (t = lo; t <= hi; t++)
-                idx[t] = (short) n++;
-        }
-        if (n != NLE_APP_N)
-            impossible("nle_app_index: %d shuffled slots, expected %d", n, NLE_APP_N);
-        built = 1;
-    }
-    return otyp >= 0 && otyp <= NUM_OBJECTS ? idx[otyp] : -1;
+    for (k = 0; k < SIZE(lo); n += hi[k] - lo[k] + 1, k++)
+        if (otyp >= lo[k] && otyp <= hi[k])
+            return n + otyp - lo[k];
+    return -1;
 }
 
 /* the model's token for the object shown at map cell (x, y) (x 1..COLNO-1): an unidentified type of a shuffled class becomes
@@ -1003,6 +995,8 @@ nle_app_token(nle_ctx_t *nle, int x, int y)
         g = under ? obj_to_glyph(under, rn2_on_display_rng) : back_to_glyph(x, y);
     } else
         g = nle_port_glyph_at(x, y);
+    if (!glyph_is_normal_object(g))
+        g = NH_TILE(x, y).glyph; /* a monster or the hero on top: the object remembered there */
     if (glyph_is_normal_object(g)) {
         otyp = glyph_to_obj(g);
         slot = nle_shuffled_glyph_c(g) - GLYPH_OBJ_OFF;

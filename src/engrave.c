@@ -547,6 +547,7 @@ int t;
     if (objects[otyp].oc_uname)
         free((genericptr_t) objects[otyp].oc_uname);
     objects[otyp].oc_uname = dupstr(engr_tags[t]);
+    nle_uname_made(); /* freenames frees the tag */
     discover_object(otyp, FALSE, FALSE);
     nle_inv_memo_reset(); /* the inventory export's tag byte */
 }

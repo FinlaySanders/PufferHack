@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "pufferhack.h"
+int nle_app_index(int otyp); /* engine internal, exported for this test */
 
 static ph_obs obs;
 static long bl[PH_BLSTATS_SIZE];
@@ -164,6 +165,10 @@ main(int argc, char **argv)
         t = ph_app_token(g, (int) bl[PH_BL_X] + 1, (int) bl[PH_BL_Y]);
         CHECK(t == 1906 + 389, "identified wand of striking underfoot: token %d ('%s')", t, inv_of(w));
         CHECK(ph_app_token(g, 0, 0) == -1, "off-map token");
+        /* nle_app_index's constant groups match the engine's obj_shuffle_range (189 slots) */
+        CHECK(nle_app_index(77) == -1 && nle_app_index(78) == 0 && nle_app_index(409) == 188 && nle_app_index(410) == -1
+              && nle_app_index(297) == -1 && nle_app_index(339) == -1 && nle_app_index(187) == -1,
+              "app index ends: %d %d %d %d", nle_app_index(78), nle_app_index(409), nle_app_index(297), nle_app_index(187));
         ph_end(g);
     }
     printf(fails ? "engrid: %d failures\n" : "ok: engrave-test deduction (%d failures)\n", fails);
