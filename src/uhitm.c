@@ -1619,8 +1619,13 @@ struct attack *mattk;
         otmp = hold_another_object(otmp, "You snatched but dropped %s.",
                                    doname(otmp), "You steal: ");
         /* might have dropped otmp, and it might have broken or left level */
-        if (!otmp || otmp->where != OBJ_INVENT)
+        if (!otmp || otmp->where != OBJ_INVENT) {
+            /* PufferHack: an item dropped while engulfed goes into the engulfer's inventory; when the engulfer is
+               the one being robbed, stock takes it again forever */
+            if (u.uswallow && u.ustuck == mdef)
+                break;
             continue;
+        }
         if (theft_petrifies(otmp))
             break; /* stop thieving even though hero survived */
         /* more take-away handling, after theft message */
