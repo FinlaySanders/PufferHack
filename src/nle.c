@@ -937,6 +937,70 @@ nle_spellprot(nle_ctx_t *nle)
     return n;
 }
 
+/* PufferHack app tokens: the shuffled-appearance slots (o_init.c obj_shuffle_range: helmets, cloaks, gloves, boots, rings,
+   amulets, potions, scrolls, spellbooks, wands, in that order), numbered 0..NLE_APP_N-1; -1 for any other type */
+#define NLE_APP_BASE 5977 /* MAX_GLYPH + 1 */
+extern int nle_shuffled_glyph_c(int glyph); /* winrl.cc */
+#define NLE_APP_N 189
+int
+nle_app_index(int otyp)
+{
+    static short idx[NUM_OBJECTS + 1];
+    static int built;
+
+    if (!built) {
+        static const int groups[] = { HELMET, CLOAK_OF_PROTECTION, LEATHER_GLOVES, SPEED_BOOTS, -RING_CLASS, -AMULET_CLASS,
+                                      -POTION_CLASS, -SCROLL_CLASS, -SPBOOK_CLASS, -WAND_CLASS };
+        int k, t, lo, hi, n = 0;
+
+        for (t = 0; t <= NUM_OBJECTS; t++)
+            idx[t] = -1;
+        for (k = 0; k < SIZE(groups); k++) {
+            obj_shuffle_range(groups[k] < 0 ? bases[-groups[k]] : groups[k], &lo, &hi);
+            for (t = lo; t <= hi; t++)
+                idx[t] = (short) n++;
+        }
+        if (n != NLE_APP_N)
+            impossible("nle_app_index: %d shuffled slots, expected %d", n, NLE_APP_N);
+        built = 1;
+    }
+    return otyp >= 0 && otyp <= NUM_OBJECTS ? idx[otyp] : -1;
+}
+
+/* the model's token for the object shown at map cell (x, y) (x 1..COLNO-1): an unidentified type of a shuffled class becomes
+   NLE_APP_BASE + the index of the appearance it wears this game (never the id of an identified type); any other object its
+   exported glyph (the true glyph when its type is known, else the canonical appearance). The hero's cell shows what is
+   underfoot, as the exported map does. -1: no object shown there. Reads only; no RNG. */
+int
+nle_app_token(nle_ctx_t *nle, int x, int y)
+{
+    struct nh_ctx *saved = nh_cur;
+    int g, otyp, slot, r = -1;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    if (x < 1 || x >= COLNO || y < 0 || y >= ROWNO) {
+        nh_cur = saved;
+        return -1;
+    }
+    if (x == u.ux && y == u.uy && nle_underfoot_glyphs() && !u.uswallow && !Blind && !Hallucination) {
+        struct obj *under = NH_OBJS_AT(x, y);
+        g = under ? obj_to_glyph(under, rn2_on_display_rng) : back_to_glyph(x, y);
+    } else
+        g = nle_port_glyph_at(x, y);
+    if (glyph_is_normal_object(g)) {
+        otyp = glyph_to_obj(g);
+        slot = nle_shuffled_glyph_c(g) - GLYPH_OBJ_OFF;
+        if (nle_ocg_known(otyp))
+            r = g;
+        else if (nle_app_index(slot) >= 0)
+            r = NLE_APP_BASE + nle_app_index(slot);
+        else
+            r = GLYPH_OBJ_OFF + slot;
+    }
+    nh_cur = saved;
+    return r;
+}
+
 /* Carried weight and capacity (inv_weight is relative to capacity in the
  * engine: it returns wc-adjusted; export both raw). Reads only; no RNG. */
 extern int nle_shuffled_glyph_c(int glyph); /* winrl.cc: appearance (shuffled) glyph of a true-type glyph */

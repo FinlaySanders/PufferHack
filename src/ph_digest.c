@@ -613,6 +613,7 @@ static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
                                   | (o->opoisoned && !Is_container(o) ? 16 : 0) | (o->greased ? 32 : 0)
                                   | (erodible && o->rknown && o->oerodeproof ? 64 : 0));
             t[6] = (signed char) nk;
+            t[7] = (signed char) (oc == WAND_CLASS && o->dknown && !objects[o->otyp].oc_name_known ? 1 + nle_engr_tag(o->otyp) : 0);
             p->itg[i] = (short) (nk ? GLYPH_OBJ_OFF + o->otyp : NO_GLYPH);
         }
         for (; i < 55; i++)

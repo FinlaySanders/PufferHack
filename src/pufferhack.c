@@ -9,6 +9,7 @@ int nle_in_getpos(nle_ctx_t *);
 long nle_shop_price(nle_ctx_t *);
 int nle_inside_shop(nle_ctx_t *);
 int nle_terrain_underfoot(nle_ctx_t *);
+int nle_app_token(nle_ctx_t *, int, int);
 int nle_container_at(nle_ctx_t *);
 int nle_food_underfoot(nle_ctx_t *);
 int nle_discoveries(nle_ctx_t *);
@@ -186,6 +187,7 @@ int ph_ckpt_diff(const void *a, size_t alen, const void *b, size_t blen) { retur
 long ph_shop_price(ph_game *game) { return nle_shop_price(G(game)); }
 int ph_inside_shop(ph_game *game) { return nle_inside_shop(G(game)); }
 int ph_terrain_underfoot(ph_game *game) { return nle_terrain_underfoot(G(game)); }
+int ph_app_token(ph_game *game, int x, int y) { return nle_app_token(G(game), x, y); }
 int ph_container_at(ph_game *game) { return nle_container_at(G(game)); }
 int ph_food_underfoot(ph_game *game) { return nle_food_underfoot(G(game)); }
 int ph_discoveries(ph_game *game) { return nle_discoveries(G(game)); }

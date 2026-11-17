@@ -134,6 +134,10 @@ int ph_ckpt_diff(const void *a, size_t alen, const void *b, size_t blen);
 long ph_shop_price(ph_game *game);
 int ph_inside_shop(ph_game *game);
 int ph_terrain_underfoot(ph_game *game);
+/* the model's token for the object shown at map cell (x, y): an unidentified shuffled-class type (helmets, cloaks, gloves,
+   boots, rings, amulets, potions, scrolls, spellbooks, wands) is 5977 + the index of the appearance it wears; any other
+   object its exported glyph; -1 none. Inventory: inv_state byte 7 is a wand's engrave-test tag (0 none, 1..3) */
+int ph_app_token(ph_game *game, int x, int y);
 int ph_container_at(ph_game *game);
 int ph_food_underfoot(ph_game *game);
 int ph_discoveries(ph_game *game);

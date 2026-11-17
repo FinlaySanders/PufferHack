@@ -8,6 +8,7 @@ static ph_obs obs;
 static long bl[PH_BLSTATS_SIZE];
 static unsigned char msg[PH_MESSAGE_SIZE], strs[PH_INVENTORY_SIZE * PH_INVENTORY_STR_LENGTH];
 static unsigned char lets[PH_INVENTORY_SIZE], classes[PH_INVENTORY_SIZE];
+static signed char ist[PH_INVENTORY_SIZE * PH_INV_STATE_FIELDS];
 static int misc[PH_MISC_SIZE];
 static int fails;
 static ph_game *g;
@@ -28,6 +29,16 @@ ride(const char *text)
         else if (misc[1]) key('\r');
         else break;
     }
+}
+
+/* inventory state byte 7 (the engrave-test tag) of the item with LETTER */
+static int
+tag_of(int letter)
+{
+    for (int i = 0; i < PH_INVENTORY_SIZE && lets[i]; i++)
+        if (lets[i] == letter)
+            return ist[i * PH_INV_STATE_FIELDS + 7];
+    return -1;
 }
 
 static const char *
@@ -57,7 +68,7 @@ hero(const char *spec)
     char err[256];
 
     ph_config_default(&cfg);
-    cfg.data_dir = data_dir, cfg.seeded = 1, cfg.seed_core = 7, cfg.seed_disp = 8;
+    cfg.data_dir = data_dir, cfg.seeded = 1, cfg.seed_core = 7, cfg.seed_disp = 8, cfg.underfoot_glyphs = 1, cfg.true_glyphs = 1;
     cfg.options = "name:Agent-val-hum-law-fem,!autopickup,nobones,nolegacy,!tombstone";
     if (!(g = ph_start(&obs, &cfg)))
         return 0;
@@ -94,6 +105,8 @@ expect(const char *type, const char *extra, int dust, const char *want)
     engrave(wand(0));
     const char *s = inv_of(wand(0));
     CHECK(strstr(s, want) != 0, "%s%s: inventory '%s', wanted '%s' (last message '%s')", type, dust ? "" : " (blank square)", s, want, msg);
+    int t = tag_of(wand(0)), wt = strstr(s, "called sleep or death") ? 1 : strstr(s, "or make invisible") ? 2 : strstr(s, "or cold") ? 3 : 0;
+    CHECK(t == wt, "%s: inventory tag byte %d, wanted %d ('%s')", type, t, wt, s);
     ph_end(g);
 }
 
@@ -102,7 +115,7 @@ main(int argc, char **argv)
 {
     if (argc < 2) return 2;
     data_dir = argv[1];
-    obs.blstats = bl, obs.message = msg, obs.misc = misc, obs.inv_strs = strs, obs.inv_letters = lets, obs.inv_oclasses = classes;
+    obs.blstats = bl, obs.message = msg, obs.misc = misc, obs.inv_strs = strs, obs.inv_letters = lets, obs.inv_oclasses = classes, obs.inv_state = ist;
     /* one type per message */
     expect("striking", "", 1, "wand of striking");
     expect("slow monster", "", 1, "wand of slow monster");
@@ -133,6 +146,24 @@ main(int argc, char **argv)
         key('z'), key(a), key('.'), ride(""); /* sleep at yourself, resisted: the sleep ray is seen and identified */
         CHECK(strstr(inv_of(a), "wand of sleep") && strstr(inv_of(b), "wand of death"),
               "after the self-zap: a '%s', b '%s' (message '%s')", inv_of(a), inv_of(b), msg);
+        ph_end(g);
+    }
+    /* the model's token for an object on the map: an unidentified wand underfoot is 5977 + its appearance index, an
+       identified one its true glyph (wand of striking, otyp 389) */
+    if (hero("xl 14\nitem unid uncursed wand of striking (0:5)\n")) {
+        int w = wand(0);
+        key('d'), key(w), ride("");
+        int t = ph_app_token(g, (int) bl[PH_BL_X] + 1, (int) bl[PH_BL_Y]);
+        CHECK(t >= 5977 && t < 5977 + 189, "unidentified wand underfoot: token %d", t);
+        key(','), ride(""); /* pick it up (a single object: no menu) */
+        for (int i = 0; i < 4 && misc[2]; i++) key('\r');
+        w = wand(0);
+        engrave('-');
+        engrave(w);
+        key('d'), key(w), ride("");
+        t = ph_app_token(g, (int) bl[PH_BL_X] + 1, (int) bl[PH_BL_Y]);
+        CHECK(t == 1906 + 389, "identified wand of striking underfoot: token %d ('%s')", t, inv_of(w));
+        CHECK(ph_app_token(g, 0, 0) == -1, "off-map token");
         ph_end(g);
     }
     printf(fails ? "engrid: %d failures\n" : "ok: engrave-test deduction (%d failures)\n", fails);

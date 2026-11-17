@@ -548,6 +548,15 @@ int t;
         free((genericptr_t) objects[otyp].oc_uname);
     objects[otyp].oc_uname = dupstr(engr_tags[t]);
     discover_object(otyp, FALSE, FALSE);
+    nle_inv_memo_reset(); /* the inventory export's tag byte */
+}
+
+/* the observation's tag index of wand type otyp: 0..2 (engr_tags), -1 none */
+int
+nle_engr_tag(otyp)
+int otyp;
+{
+    return engr_tag_of(otyp);
 }
 
 /* a type became known: a tagged wand type whose other candidates are now all known is identified */

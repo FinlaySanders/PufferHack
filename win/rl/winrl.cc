@@ -222,6 +222,7 @@ class alignas(64) NetHackRL
     static void rl_ckpt_set(int, const long *, long, const long *, const struct nle_rl_inv_ckpt *);
     static int rl_ckpt_display(unsigned char **, char **, uint8_t **);
     static void rl_map_resolve();
+    static void rl_inv_memo_reset();
 
   private:
     struct rl_window {
@@ -964,7 +965,9 @@ NetHackRL::inv_export_item(nle_obs *obs, struct obj *otmp, int i)
                                    | ((erodible & (int) otmp->rknown & (int) otmp->oerodeproof) << 6));
         }
         st[6] = (signed char) nk;
-        st[7] = 0;
+        /* PufferHack X-engraveid: the engrave-test tag of an unidentified wand the hero has seen (0 none, 1 sleep or death,
+           2 teleportation/cancellation/make invisible, 3 ... or cold), as "wand called ..." shows it */
+        st[7] = (signed char) ((oc == WAND_CLASS && otmp->dknown && !nkn) ? 1 + nle_engr_tag(otmp->otyp) : 0);
     }
     if (i < NLE_INVENTORY_SIZE && obs->inv_true_glyphs) {
         int tm = -nk; /* v2.3d: select without a branch */
@@ -2064,6 +2067,16 @@ NetHackRL::rl_ckpt_set(int underfoot_prev, const long *blstats, long cond, const
     instance->glyph_export_acc_ = ~0u;
 }
 
+/* the next fill re-exports every inventory slot (a type's partial-identification tag changed: no memo key covers it) */
+void
+NetHackRL::rl_inv_memo_reset()
+{
+    if (current_nle_ctx && current_nle_ctx->rl_instance) {
+        instance->inv_memo_n_ = -1;
+        current_nle_ctx->obs_cache.inv_dirty = 1;
+    }
+}
+
 /* checkpoint: the mapped arrays brought up to date, as a bound fill would */
 void
 NetHackRL::rl_map_resolve()
@@ -2092,6 +2105,12 @@ extern "C" int
 nle_rl_ckpt_get(long *blstats, long *cond, long *status_sig, struct nle_rl_inv_ckpt *inv)
 {
     return nethack_rl::NetHackRL::rl_ckpt_get(blstats, cond, status_sig, inv);
+}
+
+extern "C" void
+nle_inv_memo_reset(void)
+{
+    nethack_rl::NetHackRL::rl_inv_memo_reset();
 }
 
 extern "C" void
