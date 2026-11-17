@@ -937,6 +937,22 @@ nle_spellprot(nle_ctx_t *nle)
     return n;
 }
 
+/* 1 when '>' would take the hero down here without stairs: a trap door or hole the hero has seen under it, on a level one
+   can fall through (dodown's plunge, do.c). Reads only; no RNG. */
+int
+nle_hole_underfoot(nle_ctx_t *nle)
+{
+    struct nh_ctx *saved = nh_cur;
+    struct trap *t;
+    int r;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    t = t_at(u.ux, u.uy);
+    r = t && t->tseen && is_hole(t->ttyp) && Can_fall_thru(&u.uz) && !u.uswallow && !u.ustuck;
+    nh_cur = saved;
+    return r;
+}
+
 /* PufferHack app tokens: the shuffled-appearance slots (o_init.c obj_shuffle_range: helmets, cloaks, gloves, boots, rings,
    amulets, potions, scrolls, spellbooks, wands, in that order), numbered 0..NLE_APP_N-1; -1 for any other type */
 #define NLE_APP_BASE 5977 /* MAX_GLYPH + 1 */
