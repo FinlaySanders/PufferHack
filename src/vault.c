@@ -937,6 +937,8 @@ register struct monst *grd;
 
                     if (*in_rooms(nx, ny, VAULT))
                         continue;
+                    if (nx == u.ux && ny == u.uy) /* not onto the hero (stock 3.6 and 3.7 can) */
+                        continue;
 
                     /* seems we found a good place to leave him alone */
                     egrd->gddone = 1;
@@ -969,6 +971,8 @@ register struct monst *grd;
         nx += dx;
     else
         ny += dy;
+    if (nx == u.ux && ny == u.uy) /* the hero is in the way: wait (stock 3.6 and 3.7 step onto the hero) */
+        return 0;
 
     while ((typ = (crm = &NH_TILE(nx, ny))->typ) != STONE) {
         /* in view of the above we must have IS_WALL(typ) or typ == POOL */
