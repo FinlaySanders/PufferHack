@@ -888,6 +888,17 @@ nle_intrinsics(nle_ctx_t *nle)
     return b;
 }
 
+/* the item the RL interface picks first in the next identify menu (invent.c identify_pack), set just before the command
+   that reads or casts identify on this thread and taken by that menu; 0 none */
+NH_THREAD_LOCAL char nle_id_pref_letter;
+
+void
+nle_set_id_pref(nle_ctx_t *nle, int letter)
+{
+    (void) nle;
+    nle_id_pref_letter = (char) letter;
+}
+
 /* Properties the player knows the hero has, 32 bits: an intrinsic (H*, as nle_intrinsics) or an extrinsic whose every
  * source the player can name: a worn or wielded item in a slot the property comes from has an identified type or is an
  * artifact the hero has seen, as enlightenment's cause_known (an unidentified ring's effect stays hidden). Bits 0-7 are

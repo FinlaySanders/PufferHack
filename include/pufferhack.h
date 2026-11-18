@@ -148,6 +148,7 @@ int ph_spells(ph_game *game, short *ids, signed char *levels, signed char *fails
 int ph_cast_blocked(ph_game *game);
 int ph_intrinsics(ph_game *game);
 int ph_known_props(ph_game *game); /* 32 bits: intrinsics + extrinsics whose source is identified (nle.c) */
+void ph_set_id_pref(ph_game *game, int letter); /* the item the next identify menu picks first (0 none) */
 void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignment);
 int ph_path_drain(ph_game *game, short *out, int cap);
 

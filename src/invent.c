@@ -2490,6 +2490,22 @@ boolean learning_id; /* true if we just read unknown identify scroll */
             }
         }
     } else {
+        /* PufferHack: the RL interface's chosen item (nle_set_id_pref) is identified first, as a player picks it first
+           in the menu; the rest of the menu follows */
+        extern NH_THREAD_LOCAL char nle_id_pref_letter;
+        char pref = nle_id_pref_letter;
+
+        nle_id_pref_letter = 0;
+        for (obj = invent; pref && obj; obj = obj->nobj)
+            if (obj->invlet == pref && not_fully_identified(obj)) {
+                (void) identify(obj);
+                id_limit--;
+                break;
+            }
+        if (!id_limit) {
+            update_inventory();
+            return;
+        }
         /* identify up to `id_limit' items */
         n = 0;
         if (flags.menu_style == MENU_TRADITIONAL)
