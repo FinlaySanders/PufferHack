@@ -1774,6 +1774,7 @@ E void FDECL(restnames, (int));
 E void FDECL(discover_object, (int, BOOLEAN_P, BOOLEAN_P));
 E void NDECL(engr_deduce_recheck);
 E int FDECL(nle_engr_tag, (int));
+E int FDECL(nle_name_tag, (int));
 E void NDECL(nle_inv_memo_reset);
 E int FDECL(nle_app_index, (int));
 E void FDECL(undiscover_object, (int));

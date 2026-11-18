@@ -560,6 +560,22 @@ int otyp;
     return engr_tag_of(otyp);
 }
 
+/* the observation's name tag of an unidentified type the hero has named (inv_state byte 7): 1..3 a wand's engrave-test
+   tag (engr_tags), 4 any other name (the RL interface names a type "tried" when the game asks after a use that did not
+   identify it); 0 none */
+int
+nle_name_tag(otyp)
+int otyp;
+{
+    int t;
+
+    if (!objects[otyp].oc_uname)
+        return 0;
+    if (objects[otyp].oc_class == WAND_CLASS && (t = engr_tag_of(otyp)) >= 0)
+        return 1 + t;
+    return 4;
+}
+
 /* a type became known: a tagged wand type whose other candidates are now all known is identified */
 void
 engr_deduce_recheck()

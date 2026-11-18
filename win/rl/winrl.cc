@@ -965,9 +965,10 @@ NetHackRL::inv_export_item(nle_obs *obs, struct obj *otmp, int i)
                                    | ((erodible & (int) otmp->rknown & (int) otmp->oerodeproof) << 6));
         }
         st[6] = (signed char) nk;
-        /* PufferHack X-engraveid: the engrave-test tag of an unidentified wand the hero has seen (0 none, 1 sleep or death,
-           2 teleportation/cancellation/make invisible, 3 ... or cold), as "wand called ..." shows it */
-        st[7] = (signed char) ((oc == WAND_CLASS && otmp->dknown && !nkn) ? 1 + nle_engr_tag(otmp->otyp) : 0);
+        /* PufferHack X-engraveid: the name tag of an unidentified type the hero has seen (0 none; a wand's engrave-test tag
+           1 sleep or death, 2 teleportation/cancellation/make invisible, 3 ... or cold; 4 any other name, as "called ..."
+           shows it) */
+        st[7] = (signed char) ((otmp->dknown && !nkn) ? nle_name_tag(otmp->otyp) : 0);
     }
     if (i < NLE_INVENTORY_SIZE && obs->inv_true_glyphs) {
         int tm = -nk; /* v2.3d: select without a branch */

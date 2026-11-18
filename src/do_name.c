@@ -1562,6 +1562,7 @@ struct obj *obj;
         nle_uname_made();
         discover_object(obj->otyp, FALSE, TRUE); /* possibly add to disco[] */
     }
+    nle_inv_memo_reset(); /* PufferHack: the inventory export's name tag byte */
 }
 
 STATIC_OVL void
