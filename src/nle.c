@@ -888,6 +888,48 @@ nle_intrinsics(nle_ctx_t *nle)
     return b;
 }
 
+/* Properties the player knows the hero has, 32 bits: an intrinsic (H*, as nle_intrinsics) or an extrinsic whose every
+ * source the player can name: a worn or wielded item in a slot the property comes from has an identified type or is an
+ * artifact the hero has seen, as enlightenment's cause_known (an unidentified ring's effect stays hidden). Bits 0-7 are
+ * nle_intrinsics' properties; 26 is "very fast" (timed or extrinsic speed). Blocked properties read 0. Reads only. */
+static const int nle_kprop[32] = {
+    POISON_RES, FIRE_RES, COLD_RES, SLEEP_RES, SHOCK_RES, TELEPAT, SEE_INVIS, FAST,
+    DISINT_RES, STONE_RES, ACID_RES, DRAIN_RES, REFLECTING, ANTIMAGIC, FREE_ACTION, TELEPORT_CONTROL,
+    TELEPORT, POLYMORPH_CONTROL, POLYMORPH, REGENERATION, STEALTH, INVIS, SLOW_DIGESTION, CONFLICT,
+    AGGRAVATE_MONSTER, HUNGER, FAST, WWALKING, MAGICAL_BREATHING, LIFESAVED, HALF_SPDAM, HALF_PHDAM
+};
+
+STATIC_OVL boolean
+nle_ext_known(long e)
+{
+    struct obj *o;
+
+    for (o = invent; o; o = o->nobj)
+        if (o->dknown && ((o->oartifact && (e & (W_ART | W_ARTI)))
+                          || ((o->owornmask & e & ~(W_ART | W_ARTI)) && (o->oartifact || objects[o->otyp].oc_name_known))))
+            return TRUE;
+    return FALSE;
+}
+
+int
+nle_known_props(nle_ctx_t *nle)
+{
+    struct nh_ctx *saved = nh_cur;
+    unsigned b = 0;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    for (int i = 0; i < 32; i++) {
+        struct prop *pr = &u.uprops[nle_kprop[i]];
+        if (pr->blocked)
+            continue;
+        if (i == 26 ? (pr->intrinsic & TIMEOUT) || (pr->extrinsic && nle_ext_known(pr->extrinsic))
+                    : pr->intrinsic || (pr->extrinsic && nle_ext_known(pr->extrinsic)))
+            b |= 1U << i;
+    }
+    nh_cur = saved;
+    return (int) b;
+}
+
 /* Which special level the hero currently stands on, as a bitfield.
  * Engine-truth topology (player-knowable once you are there). Reads only. */
 int

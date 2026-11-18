@@ -19,6 +19,7 @@ void nle_weight(nle_ctx_t *, int *, int *);
 int nle_spells(nle_ctx_t *, short *, signed char *, signed char *, int *, int);
 int nle_cast_blocked(nle_ctx_t *);
 int nle_intrinsics(nle_ctx_t *);
+int nle_known_props(nle_ctx_t *);
 void nle_identity(nle_ctx_t *, int *, int *, int *, int *);
 int nle_path_drain(nle_ctx_t *, short *, int);
 
@@ -200,6 +201,7 @@ int ph_spells(ph_game *game, short *ids, signed char *levels, signed char *fails
 }
 int ph_cast_blocked(ph_game *game) { return nle_cast_blocked(G(game)); }
 int ph_intrinsics(ph_game *game) { return nle_intrinsics(G(game)); }
+int ph_known_props(ph_game *game) { return nle_known_props(G(game)); }
 void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignment)
 {
     nle_identity(G(game), role, race, gender, alignment);

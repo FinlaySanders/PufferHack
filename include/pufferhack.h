@@ -147,6 +147,7 @@ void ph_weight(ph_game *game, int *carried, int *capacity);
 int ph_spells(ph_game *game, short *ids, signed char *levels, signed char *fails, int *known, int cap);
 int ph_cast_blocked(ph_game *game);
 int ph_intrinsics(ph_game *game);
+int ph_known_props(ph_game *game); /* 32 bits: intrinsics + extrinsics whose source is identified (nle.c) */
 void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignment);
 int ph_path_drain(ph_game *game, short *out, int cap);
 

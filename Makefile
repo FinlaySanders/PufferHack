@@ -166,6 +166,8 @@ test: all
 	TMPDIR= $(BUILD)/test/engrid $(abspath $(BUILD))/dat
 	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/wishid tests/wishid.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
 	TMPDIR= $(BUILD)/test/wishid $(abspath $(BUILD))/dat
+	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/kprops tests/kprops.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
+	TMPDIR= $(BUILD)/test/kprops $(abspath $(BUILD))/dat
 	test -z "$$(find $(BUILD)/dat -newer $(BUILD)/test/stamp)" || { echo "FAIL: the game wrote into the data directory"; exit 1; }
 	ls -d /dev/shm/pufferhack-* /tmp/pufferhack-* 2>/dev/null | sort | comm -13 $(BUILD)/test/vardirs.before - | \
 	  { ! grep . || { echo "FAIL: a private game directory was left behind"; exit 1; }; }
