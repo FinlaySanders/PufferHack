@@ -1808,6 +1808,70 @@ nle_level_digest(nle_ctx_t *nle)
     return h;
 }
 
+/* debugging: the floor chain's head object (fobj) */
+void *
+nle_debug_fobj(nle_ctx_t *nle)
+{
+    struct nh_ctx *saved = nh_cur;
+    void *r;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    r = (void *) fobj;
+    nh_cur = saved;
+    return r;
+}
+
+/* debugging: the first N floor objects (o_id otyp quan (x,y) -> next o_id) on stdout */
+void
+nle_dump_objects(nle_ctx_t *nle, int n)
+{
+    struct nh_ctx *saved = nh_cur;
+    struct obj *o;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    for (o = fobj; o && n-- > 0; o = o->nobj)
+        printf("    obj %u @%p otyp %d quan %ld (%d,%d) where %d -> %u%s\n", o->o_id, (void *) o, o->otyp, o->quan, o->ox, o->oy, o->where,
+               o->nobj ? o->nobj->o_id : 0, o == NH_OBJS_AT(o->ox, o->oy) ? " [pile top]" : "");
+    nh_cur = saved;
+}
+
+/* debugging: the floor object chain (fobj) and every square's pile end (no cycle; each pile object is on fobj at its
+ * square). 0, or the first violation written to buf */
+int
+nle_check_objects(nle_ctx_t *nle, char *buf, size_t len)
+{
+    struct nh_ctx *saved = nh_cur;
+    struct obj *slow, *fast, *o, *f;
+    int x, y, n, bad = 0;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    for (slow = fast = fobj; fast && fast->nobj && !bad;) {
+        slow = slow->nobj, fast = fast->nobj->nobj;
+        if (slow == fast) {
+            snprintf(buf, len, "fobj chain cycle at o_id %u otyp %d (%d,%d)", slow->o_id, slow->otyp, slow->ox, slow->oy);
+            bad = 1;
+        }
+    }
+    for (x = 1; x < COLNO && !bad; x++)
+        for (y = 0; y < ROWNO && !bad; y++)
+            for (o = NH_OBJS_AT(x, y), n = 0; o && !bad; o = o->nexthere) {
+                if (++n > 100000) {
+                    snprintf(buf, len, "pile cycle at (%d,%d)", x, y);
+                    bad = 1;
+                    break;
+                }
+                for (f = fobj; f && f != o; f = f->nobj)
+                    ;
+                if (!f || o->ox != x || o->oy != y) {
+                    snprintf(buf, len, "pile object o_id %u otyp %d at (%d,%d): %s", o->o_id, o->otyp, x, y,
+                             !f ? "not on fobj" : "coordinates differ");
+                    bad = 1;
+                }
+            }
+    nh_cur = saved;
+    return bad;
+}
+
 /* debugging: the level's monster grid and list agree (every grid monster is on fmon at its square with a mons[] species, every
  * fmon monster with a square is in the grid, long worms own exactly their segments' cells). 0, or the first violation written to buf */
 int
