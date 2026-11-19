@@ -956,8 +956,27 @@ nle_special_level(nle_ctx_t *nle)
     if (In_mines(&u.uz)) b |= 8;
     if (Is_valley(&u.uz)) b |= 16;
     if (In_hell(&u.uz)) b |= 32;        /* Gehennom */
+    {
+        s_level *mt = find_level("minetn");
+        if (mt && on_level(&u.uz, &mt->dlevel)) b |= 64; /* Minetown */
+    }
     nh_cur = saved;
     return b;
+}
+
+/* The route facts a waypoint plan needs: the main-dungeon depth of the Mines branch stairs and Minetown's depth (-1 none).
+ * Topology the player learns by going there; reads only. */
+void
+nle_route_info(nle_ctx_t *nle, int *mines_fork, int *minetown)
+{
+    struct nh_ctx *saved = nh_cur;
+    s_level *mt;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    *mines_fork = dungeons[mines_dnum].depth_start - 1;
+    mt = find_level("minetn");
+    *minetown = mt ? depth(&mt->dlevel) : -1;
+    nh_cur = saved;
 }
 
 /* Total monsters vanquished this game (the end-of-game list): sum of

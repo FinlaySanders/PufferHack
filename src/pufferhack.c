@@ -21,6 +21,8 @@ int nle_cast_blocked(nle_ctx_t *);
 int nle_intrinsics(nle_ctx_t *);
 int nle_known_props(nle_ctx_t *);
 void nle_set_id_pref(nle_ctx_t *, int);
+void nle_route_info(nle_ctx_t *, int *, int *);
+int nle_special_level(nle_ctx_t *);
 void nle_identity(nle_ctx_t *, int *, int *, int *, int *);
 int nle_path_drain(nle_ctx_t *, short *, int);
 
@@ -204,6 +206,8 @@ int ph_cast_blocked(ph_game *game) { return nle_cast_blocked(G(game)); }
 int ph_intrinsics(ph_game *game) { return nle_intrinsics(G(game)); }
 int ph_known_props(ph_game *game) { return nle_known_props(G(game)); }
 void ph_set_id_pref(ph_game *game, int letter) { nle_set_id_pref(G(game), letter); }
+void ph_route_info(ph_game *game, int *mines_fork, int *minetown) { nle_route_info(G(game), mines_fork, minetown); }
+int ph_special_level(ph_game *game) { return nle_special_level(G(game)); }
 void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignment)
 {
     nle_identity(G(game), role, race, gender, alignment);
