@@ -33,6 +33,8 @@
  *                            the Excalibur, the Amulet of Yendor). FLAGs: worn wield swap twoweap quiver lring rring
  *                            unid (type not discovered) nobuc (BUC not known) noench (enchantment/charges not known)
  *                            let=C (inventory letter). Worn items go on in spec order.
+ *   floor [unid] [nobuc] TEXT  an object (TEXT as for a wish) on the floor of the level the hero arrives on, at a random
+ *                            square 2..12 steps' walk from the hero (doors and floor, no water or lava); after the level
  *   skipbad                  items the wish parser cannot make are skipped and listed in err (the build succeeds)
  *   level WHERE [at up|down|random|X,Y]   WHERE: a special level (castle medusa valley sanctum oracle bigrm minetn
  *                            minend soko1..soko4 wizard1..3 fakewiz1/2 juiblex orcus asmodeus baalz tower1..3 knox
@@ -343,6 +345,60 @@ bitem(char *rest)
     return 0;
 }
 
+/* floor TEXT: the object on a random square 2..12 steps' walk (8 directions over doors, floor and ice) from the hero */
+STATIC_OVL int
+bfloor(char *rest)
+{
+    static unsigned char dist[COLNO][ROWNO];
+    static xchar qx[COLNO * ROWNO], qy[COLNO * ROWNO];
+    int unid = 0, nobuc = 0, head = 0, tail = 0, ncand = 0, k, x, y;
+    char *p = rest, text[BUFSZ];
+    struct obj *otmp;
+
+    for (;;) {
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (!strncmp(p, "unid ", 5)) unid = 1, p += 5;
+        else if (!strncmp(p, "nobuc ", 6)) nobuc = 1, p += 6;
+        else break;
+    }
+    Strcpy(text, p);
+    memset(dist, 0xff, sizeof dist);
+    dist[u.ux][u.uy] = 0, qx[tail] = u.ux, qy[tail++] = u.uy;
+    while (head < tail) {
+        int cx = qx[head], cy = qy[head++];
+        for (k = 0; k < 8; k++) {
+            x = cx + xdir[k], y = cy + ydir[k];
+            if (!isok(x, y) || dist[x][y] != 0xff || !ACCESSIBLE(TYP_AT(x, y)) || is_pool(x, y) || is_lava(x, y))
+                continue;
+            dist[x][y] = (unsigned char) (dist[cx][cy] + 1);
+            if (dist[x][y] < 12)
+                qx[tail] = x, qy[tail++] = y;
+            if (dist[x][y] >= 2 && !sobj_at(BOULDER, x, y))
+                ncand++;
+        }
+    }
+    if (!ncand)
+        return BERR("floor %s: no square 2..12 steps from the hero", text);
+    k = rn2(ncand);
+    for (x = 1; x < COLNO; x++)
+        for (y = 0; y < ROWNO; y++)
+            if (dist[x][y] != 0xff && dist[x][y] >= 2 && !sobj_at(BOULDER, x, y) && !k--)
+                goto found;
+    return BERR("floor %s: lost the square", text);
+found:
+    if (!(otmp = bwish(text)))
+        return BERR("floor %s: the wish parser made nothing", text);
+    otmp->bknown = !nobuc;
+    otmp->known = 1;
+    otmp->rknown = 1;
+    if (!unid)
+        discover_object(otmp->otyp, TRUE, FALSE);
+    place_object(otmp, x, y);
+    newsym(x, y);
+    return 0;
+}
+
 void
 ph_build_run()
 {
@@ -353,8 +409,9 @@ ph_build_run()
     long n, m;
     d_level target;
     int have_target = 0, at = 0, atx = 0, aty = 0; /* at: 0 random, 1 up stairs, 2 down stairs, 3 X,Y */
-    int have_lseed = 0;
+    int have_lseed = 0, nfloor = 0, i;
     unsigned long lseed = 0;
+    static char floors[8][BUFSZ];
 
     nle->build_err[0] = 0;
     skipped[0] = 0;
@@ -574,6 +631,13 @@ ph_build_run()
                     err = BERR("killed %s: not a unique monster", p);
             } else if (!strcmp(w, "skipbad")) {
                 skipbad = 1;
+            } else if (!strcmp(w, "floor")) {
+                if (pass == 2) {
+                    if (nfloor < 8)
+                        Strcpy(floors[nfloor++], p);
+                    else
+                        err = BERR("floor: at most 8");
+                }
             } else if (!strcmp(w, "item")) {
                 if (pass == 2) {
                     char save[BUFSZ];
@@ -676,6 +740,8 @@ ph_build_run()
                 err = BERR("level: no room to move the monster on the arrival square");
         }
     }
+    for (i = 0; !err && i < nfloor; i++)
+        err = bfloor(floors[i]);
     set_moreluck();
     find_ac();
     (void) encumber_msg();
