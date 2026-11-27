@@ -495,6 +495,7 @@ E const char *FDECL(lookup_novel, (const char *, int *));
 /* ### do_wear.c ### */
 
 E void NDECL(ph_build_run);
+E int FDECL(ph_build_dump, (char *, int));
 E void FDECL(ph_wear_now, (struct obj *, long));
 
 #ifdef USE_TRAMPOLI
@@ -2888,6 +2889,8 @@ E int FDECL(vms_get_saved_games, (const char *, char ***));
 /* ### weapon.c ### */
 
 E int FDECL(ph_skill_index, (const char *));
+E const char *FDECL(ph_skill_name, (int));
+E void FDECL(ph_skill_set, (int, int));
 
 E const char *FDECL(weapon_descr, (struct obj *));
 E int FDECL(hitval, (struct obj *, struct monst *));

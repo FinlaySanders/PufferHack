@@ -1177,6 +1177,22 @@ int max;
     return n;
 }
 
+/* ph_hero_dump (pufferhack.h) */
+int
+nle_hero_dump(nle, buf, cap)
+nle_ctx_t *nle;
+char *buf;
+int cap;
+{
+    struct nh_ctx *saved = nh_cur;
+    int n;
+
+    nh_cur = (struct nh_ctx *) nle->nh;
+    n = ph_build_dump(buf, cap);
+    nh_cur = saved;
+    return n;
+}
+
 /* 1 if the engine would refuse a cast for free before spell selection
  * (stun, chant, freehand, too-weak).  RL-mask gate; pure predicate. */
 int

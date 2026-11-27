@@ -14,8 +14,14 @@
  *                            sick_res see_invis telepat warning searching infravision stealth teleport teleport_control
  *                            polymorph_control regeneration energy_regeneration protection slow_digestion fast
  *                            free_action reflecting antimagic halluc_res jumping invis displaced
- *   luck N, align N (alignment record), prayer N (prayer timeout), protection N (divine AC), nutrition N, turn N
- *   skill NAME LEVEL         restricted|unskilled|basic|skilled|expert|master|grand master (NAME as #enhance shows it)
+ *   luck N, align N (alignment record), prayer N (prayer timeout), anger N (the god's anger), protection N (divine
+ *                            AC), nutrition N, turn N. luck is the hero's own: the +1 of a full moon and the -1 of a
+ *                            Friday the 13th on the day the game runs are added to it, as the game does at its start
+ *   skill NAME LEVEL         restricted|unskilled|basic|skilled|expert|master|grand master (NAME as #enhance shows it),
+ *                            or +N: N advances above the role's starting level. Each step up uses skill slots as #enhance
+ *                            does, so put xl first
+ *   nospells                 forget the role's starting spells (they differ from game to game)
+ *   spellage N               every spell known so far has N fewer turns of retention (a hero N turns into the game)
  *   spell NAME [RETENTION]   a known spell (book name without "spellbook of"), retention in turns (default 20000)
  *   know TEXT                discover the object type TEXT names
  *   event NAME [V]           u.uevent field (minor_oracle major_oracle read_tribute qcalled qexpelled qcompleted
@@ -26,13 +32,16 @@
  *   killed NAME              a unique monster the hero has already killed (born, died, extinct: a special level made
  *                            later leaves it out, as for the Medusa a hero below her level has passed); Medusa also
  *                            sets killed_medusa
+ *   genocide NAME            a species the hero has wiped out (the name as in monst.c; never the hero's role or race)
  *   quest NAME [V]           quest_status field (met_leader got_quest first_locate met_intermed got_final made_goal
  *                            met_nemesis killed_nemesis touched_artifact offered_artifact got_thanks leader_is_dead
  *                            not_ready pissed_off)
  *   item [FLAG ...] TEXT     TEXT as for a wish (blessed +2 gray dragon scale mail, 3 uncursed potions of healing,
  *                            the Excalibur, the Amulet of Yendor). FLAGs: worn wield swap twoweap quiver lring rring
  *                            unid (type not discovered) nobuc (BUC not known) noench (enchantment/charges not known)
- *                            let=C (inventory letter). Worn items go on in spec order.
+ *                            let=C (inventory letter), in=C (inside the container with letter C, which comes first
+ *                            in the spec; a container made with in= and let= keeps that letter for the items inside
+ *                            it). Worn items go on in spec order.
  *   floor [unid] [nobuc] TEXT  an object (TEXT as for a wish) on the floor of the level the hero arrives on, at a random
  *                            square 2..12 steps' walk from the hero (doors and floor, no water or lava); after the level
  *   skipbad                  items the wish parser cannot make are skipped and listed in err (the build succeeds)
@@ -160,6 +169,19 @@ bkilled(const char *f)
 }
 
 static int
+bgenocide(const char *f)
+{
+    int m = name_to_mon(f);
+
+    if (m < LOW_PM || strcmpi(mons[m].mname, f) || !(mons[m].geno & G_GENO) || m == urole.malenum || m == urole.femalenum
+        || m == urace.malenum || m == urace.femalenum)
+        return 0;
+    mvitals[m].mvflags |= G_GENOD | G_NOCORPSE;
+    reset_rndmonst(m);
+    return 1;
+}
+
+static int
 bquest(const char *f, int v)
 {
 #define F(x) if (!strcmp(f, #x)) { quest_status.x = v; return 1; }
@@ -175,6 +197,8 @@ bskill_level(const char *w)
     static const char *const names[] = { "restricted", "unskilled", "basic", "skilled", "expert", "master", "grand master" };
     int i;
 
+    if (w[0] == '+' && w[1] >= '0' && w[1] <= '9' && !w[2])
+        return 100 + (w[1] - '0'); /* that many levels above the role's starting level */
     for (i = 0; i < SIZE(names); i++)
         if (!strcmpi(w, names[i]))
             return i;
@@ -255,6 +279,35 @@ blevel(char *where, d_level *out)
     return BERR("level %s: no such special level", where);
 }
 
+/* the container with letter LET: a carried one, or one inside a carried one (it keeps the letter it was given) */
+static struct obj *
+bcontainer(struct obj *list, int let, int top)
+{
+    struct obj *o, *f;
+
+    for (o = list; o; o = o->nobj)
+        if (o->invlet == let && (top || Is_container(o)))
+            return o;
+    for (o = list; o; o = o->nobj)
+        if (Has_contents(o) && (f = bcontainer(o->cobj, let, 0)) != 0)
+            return f;
+    return (struct obj *) 0;
+}
+
+/* what destroys a bag of holding it is put in, at any depth (pickup.c mbag_explodes without its odds) */
+static int
+bblows(struct obj *obj)
+{
+    struct obj *o;
+
+    if (obj->otyp == BAG_OF_HOLDING || ((obj->otyp == WAN_CANCELLATION || obj->otyp == BAG_OF_TRICKS) && obj->spe > 0))
+        return 1;
+    for (o = Has_contents(obj) ? obj->cobj : 0; o; o = o->nobj)
+        if (bblows(o))
+            return 1;
+    return 0;
+}
+
 /* item flags: the wear masks they ask for */
 enum { BW_WORN = 1, BW_WIELD = 2, BW_SWAP = 4, BW_QUIVER = 8, BW_LRING = 16, BW_RRING = 32, BW_TWOWEAP = 64,
        BW_UNID = 128, BW_NOBUC = 256, BW_NOENCH = 512 };
@@ -262,7 +315,7 @@ enum { BW_WORN = 1, BW_WIELD = 2, BW_SWAP = 4, BW_QUIVER = 8, BW_LRING = 16, BW_
 static int
 bitem(char *rest)
 {
-    int fl = 0, let = 0;
+    int fl = 0, let = 0, in = 0;
     char *p = rest, text[BUFSZ];
     struct obj *otmp, *o2;
 
@@ -289,6 +342,7 @@ bitem(char *rest)
         else if (IS("nobuc")) fl |= BW_NOBUC;
         else if (IS("noench")) fl |= BW_NOENCH;
         else if (len == 5 && !strncmp(q, "let=", 4) && letter(q[4])) let = q[4];
+        else if (len == 4 && !strncmp(q, "in=", 3) && letter(q[3])) in = q[3];
         else {
             p = q;
             break;
@@ -299,12 +353,36 @@ bitem(char *rest)
     Strcpy(text, p);
     if (!(otmp = bwish(text)))
         return BERR("item %s: the wish parser made nothing", p);
+    if (Is_container(otmp) && Has_contents(otmp)) {
+        delete_contents(otmp); /* a wished-for box or bag comes with random contents; the spec says what is inside */
+        otmp->owt = weight(otmp);
+    }
     otmp->dknown = 1;
     otmp->bknown = !(fl & BW_NOBUC);
     otmp->known = !(fl & BW_NOENCH);
     otmp->rknown = 1;
     if (!(fl & BW_UNID))
         discover_object(otmp->otyp, TRUE, FALSE);
+    if (in) {
+        struct obj *box = bcontainer(invent, in, 1), *up;
+        int holding = 0;
+
+        for (up = box; up; up = up->where == OBJ_CONTAINED ? up->ocontainer : 0)
+            holding |= up->otyp == BAG_OF_HOLDING;
+        if (!box || !Is_container(box) || box->otyp == BAG_OF_TRICKS || (holding && bblows(otmp))
+            || (fl & ~(BW_UNID | BW_NOBUC | BW_NOENCH))) {
+            obfree(otmp, (struct obj *) 0);
+            return BERR("item in=%c %s: no such container, or it cannot hold that", in, p);
+        }
+        otmp->nomerge = 1; /* the stacks inside stay as the human had them */
+        otmp = add_to_container(box, otmp);
+        otmp->nomerge = 0;
+        otmp->invlet = let; /* the letter it had when last carried; in= finds a container inside by it */
+        box->cknown = 1;    /* the hero has seen inside */
+        for (up = box; up; up = up->where == OBJ_CONTAINED ? up->ocontainer : 0)
+            up->owt = weight(up);
+        return 0;
+    }
     otmp->nomerge = 1; /* the human's separate stacks stay separate (they differ in what was known about them) */
     otmp = addinv(otmp);
     otmp->nomerge = 0;
@@ -343,6 +421,51 @@ bitem(char *rest)
         ph_wear_now(otmp, mask);
     }
     return 0;
+}
+
+/* ph_hero_dump (pufferhack.h): what a start state holds that no observation shows, one line each: 'slots N' (free skill
+   slots), 'skill NAME LEVEL' (0 restricted .. 6 grand master, the skills the role can train), 'spell NAME RETENTION',
+   'inv C TEXT<tab>OTYP' (each carried object as the hero sees it, and the object type number it really is) and
+   'in C TEXT<tab>OTYP' (inside the container with letter C; a container inside another is followed by its own lines) */
+static int
+bdump_in(struct obj *box, int let, char *buf, int cap, int n)
+{
+    struct obj *o;
+
+    for (o = box->cobj; o; o = o->nobj) {
+        n += snprintf(buf + (n < cap ? n : cap), n < cap ? cap - n : 0, "in %c %s\t%d\n", let, doname(o), o->otyp);
+        if (Has_contents(o))
+            n = bdump_in(o, o->invlet ? o->invlet : '?', buf, cap, n);
+    }
+    return n;
+}
+
+int
+ph_build_dump(buf, cap)
+char *buf;
+int cap;
+{
+    struct obj *o;
+    int i, n = 0;
+
+#define BD(...) (n += snprintf(buf + (n < cap ? n : cap), n < cap ? cap - n : 0, __VA_ARGS__))
+    BD("slots %d\n", u.weapon_slots);
+    for (i = P_FIRST_WEAPON; i < P_NUM_SKILLS; i++)
+        if (P_SKILL(i) != P_ISRESTRICTED)
+            BD("skill %s %d\n", ph_skill_name(i), P_SKILL(i));
+    for (i = 0; i < MAXSPELL && spl_book[i].sp_id != NO_SPELL; i++)
+        BD("spell %s %d\n", OBJ_NAME(objects[spl_book[i].sp_id]), spl_book[i].sp_know);
+    BD("luck %d\nalign %d\nprayer %d\nanger %d\n", u.uluck, u.ualign.record, u.ublesscnt, u.ugangr);
+    for (i = LOW_PM; i < NUMMONS; i++)
+        if (mvitals[i].mvflags & G_GENOD)
+            BD("genocided %s\n", mons[i].mname);
+    for (o = invent; o; o = o->nobj)
+        BD("inv %c %s\t%d\n", o->invlet, doname(o), o->otyp);
+#undef BD
+    for (o = invent; o; o = o->nobj)
+        if (Has_contents(o))
+            n = bdump_in(o, o->invlet, buf, cap, n);
+    return n;
 }
 
 /* floor TEXT: the object on a random square 2..12 steps' walk (8 directions over doors, floor and ice) from the hero */
@@ -404,7 +527,7 @@ ph_build_run()
 {
     nle_ctx_t *nle = current_nle_ctx;
     char *buf, *line, *next, *w;
-    int pass, keep_inv = 0, keep_pet = 0, err = 0, skipbad = 0;
+    int pass, keep_inv = 0, keep_pet = 0, err = 0, skipbad = 0, geno = 0;
     static char skipped[256];
     long n, m;
     d_level target;
@@ -504,21 +627,26 @@ ph_build_run()
                     err = BERR("intrinsic %s: unknown", v ? v : "");
                 else if (pass == 1)
                     u.uprops[bprops[i].prop].intrinsic |= FROMOUTSIDE;
-            } else if (!strcmp(w, "luck") || !strcmp(w, "align") || !strcmp(w, "prayer") || !strcmp(w, "protection")
-                       || !strcmp(w, "nutrition") || !strcmp(w, "turn")) {
+            } else if (!strcmp(w, "luck") || !strcmp(w, "align") || !strcmp(w, "prayer") || !strcmp(w, "anger")
+                       || !strcmp(w, "protection") || !strcmp(w, "nutrition") || !strcmp(w, "turn")) {
                 if (!bint(bnext(&p), &n))
                     err = BERR("%s: a number", w);
-                else if (!strcmp(w, "luck") && (n < -10 || n > 10))
+                else if (!strcmp(w, "luck") && (n < LUCKMIN || n > LUCKMAX))
                     err = BERR("luck: -10..10");
                 else if (!strcmp(w, "turn") && n < 1)
                     err = BERR("turn: >= 1");
+                else if (!strcmp(w, "anger") && n < 0)
+                    err = BERR("anger: >= 0");
                 else if (pass == 3) {
-                    if (!strcmp(w, "luck"))
-                        u.uluck = (schar) n;
-                    else if (!strcmp(w, "align"))
+                    if (!strcmp(w, "luck")) {
+                        n += (flags.moonphase == FULL_MOON) - (flags.friday13 != 0);
+                        u.uluck = (schar) (n > LUCKMAX ? LUCKMAX : n < LUCKMIN ? LUCKMIN : n);
+                    } else if (!strcmp(w, "align"))
                         u.ualign.record = n;
                     else if (!strcmp(w, "prayer"))
                         u.ublesscnt = (int) n;
+                    else if (!strcmp(w, "anger"))
+                        u.ugangr = (int) n;
                     else if (!strcmp(w, "protection")) {
                         u.ublessed = (int) n;
                         if (n > 0)
@@ -550,11 +678,23 @@ ph_build_run()
                 sk = ph_skill_index(s);
                 if (lev < 0 || sk < 0)
                     err = BERR("skill %s: unknown skill or level", s);
+                else if (pass == 1)
+                    ph_skill_set(sk, lev >= 100 ? min(P_SKILL(sk) + lev - 100, P_GRAND_MASTER) : lev);
+            } else if (!strcmp(w, "nospells")) {
+                if (pass == 1) {
+                    int i;
+
+                    for (i = 0; i < MAXSPELL; i++)
+                        spl_book[i].sp_id = NO_SPELL, spl_book[i].sp_lev = 0, spl_book[i].sp_know = 0;
+                }
+            } else if (!strcmp(w, "spellage")) {
+                if (!bint(bnext(&p), &n) || n < 0)
+                    err = BERR("spellage: turns");
                 else if (pass == 1) {
-                    P_SKILL(sk) = lev;
-                    if (P_MAX_SKILL(sk) < lev)
-                        P_MAX_SKILL(sk) = lev;
-                    P_ADVANCE(sk) = lev > P_UNSKILLED ? (lev - 1) * (lev - 1) * 20 : 0;
+                    int i;
+
+                    for (i = 0; i < MAXSPELL && spl_book[i].sp_id != NO_SPELL; i++)
+                        spl_book[i].sp_know = spl_book[i].sp_know > n ? spl_book[i].sp_know - (int) n : 0;
                 }
             } else if (!strcmp(w, "spell")) {
                 char *s = p, *last, name[BUFSZ];
@@ -629,6 +769,15 @@ ph_build_run()
                     err = BERR("killed NAME");
                 else if (pass == 3 && !bkilled(p))
                     err = BERR("killed %s: not a unique monster", p);
+            } else if (!strcmp(w, "genocide")) {
+                while (*p == ' ' || *p == '\t')
+                    p++;
+                if (!*p)
+                    err = BERR("genocide NAME");
+                else if (pass == 3 && !bgenocide(p))
+                    err = BERR("genocide %s: not a species the hero can wipe out", p);
+                else
+                    geno = 1;
             } else if (!strcmp(w, "skipbad")) {
                 skipbad = 1;
             } else if (!strcmp(w, "floor")) {
@@ -704,6 +853,8 @@ ph_build_run()
         free(copy);
     }
     free(buf);
+    if (!err && geno)
+        kill_genocided_monsters(); /* on the starting level, and the pet */
     if (!err && have_target && !on_level(&target, &u.uz)) {
         boolean wiz = wizard;
 

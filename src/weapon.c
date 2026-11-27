@@ -1834,6 +1834,38 @@ register struct obj *obj;
 
 /*weapon.c*/
 
+/* PufferHack start states (ph_build.c): a skill at a level, each step up paid for from the free slots and recorded as
+   #enhance does (skill_advance); a restricted skill is unrestricted first, as a gift weapon's is */
+void
+ph_skill_set(skill, lev)
+int skill, lev;
+{
+    if (P_SKILL(skill) == P_ISRESTRICTED && lev > P_ISRESTRICTED) {
+        P_SKILL(skill) = P_UNSKILLED;
+        P_MAX_SKILL(skill) = P_BASIC; /* unrestrict_weapon_skill */
+    }
+    if (P_MAX_SKILL(skill) < lev)
+        P_MAX_SKILL(skill) = lev;
+    while (P_SKILL(skill) < lev) {
+        int need = slots_required(skill);
+
+        u.weapon_slots = u.weapon_slots > need ? u.weapon_slots - need : 0;
+        P_SKILL(skill)++;
+        if (u.skills_advanced < P_SKILL_LIMIT)
+            u.skill_record[u.skills_advanced++] = skill;
+    }
+    P_SKILL(skill) = lev;
+    P_ADVANCE(skill) = lev > P_UNSKILLED ? practice_needed_to_advance(lev - 1) : 0;
+}
+
+/* PufferHack start states (ph_build.c): the name #enhance shows for a skill */
+const char *
+ph_skill_name(skill)
+int skill;
+{
+    return P_NAME(skill);
+}
+
 /* PufferHack start states (ph_build.c): the skill named as #enhance shows it, or -1 */
 int
 ph_skill_index(name)

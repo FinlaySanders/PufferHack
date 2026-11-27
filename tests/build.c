@@ -11,6 +11,7 @@ static long bl[PH_BLSTATS_SIZE];
 static unsigned char msg[PH_MESSAGE_SIZE], strs[PH_INVENTORY_SIZE * PH_INVENTORY_STR_LENGTH];
 static unsigned char lets[PH_INVENTORY_SIZE], classes[PH_INVENTORY_SIZE];
 static int misc[PH_MISC_SIZE];
+static unsigned char chars[PH_ROWS * PH_COLS];
 static int fails;
 
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -31,6 +32,28 @@ dump_inv(void)
         printf("  %c - %s\n", lets[i], (char *) strs + i * PH_INVENTORY_STR_LENGTH);
 }
 
+/* the number on the dump's line KEY (ph_hero_dump), -999 without one */
+static int
+dump_int(const char *dump, const char *key)
+{
+    size_t k = strlen(key);
+
+    for (const char *s = dump; (s = strstr(s, key)) != 0; s++)
+        if ((s == dump || s[-1] == '\n') && s[k] == ' ')
+            return atoi(s + k + 1);
+    return -999;
+}
+
+static int
+pets_in_view(void)
+{
+    int n = 0;
+
+    for (int i = 0; i < PH_ROWS * PH_COLS; i++)
+        n += chars[i] == 'f' || chars[i] == 'd';
+    return n;
+}
+
 static ph_game *
 start(ph_config *cfg)
 {
@@ -38,6 +61,19 @@ start(ph_config *cfg)
     if (!g) {
         printf("FAIL ph_start\n");
         fails++;
+    }
+    return g;
+}
+
+/* a new game may open on a --More-- (the full-moon or new-moon greeting): a checkpoint loads at a command prompt */
+static ph_game *
+start_at_prompt(ph_config *cfg)
+{
+    ph_game *g = start(cfg);
+
+    for (int i = 0; g && i < 20 && misc[2] && !obs.done; i++) {
+        obs.action = '\r';
+        g = ph_step(g, &obs);
     }
     return g;
 }
@@ -91,6 +127,7 @@ main(int argc, char **argv)
     obs.inv_letters = lets;
     obs.inv_oclasses = classes;
     obs.misc = misc;
+    obs.chars = chars;
 
     /* the Castle */
     ph_game *g = start(&cfg);
@@ -127,7 +164,7 @@ main(int argc, char **argv)
     }
     CHECK(obs.done || bl[PH_BL_TIME] > t0, "played on: done %d time %ld", obs.done, bl[PH_BL_TIME]);
     ph_end(g);
-    g = start(&cfg);
+    g = start_at_prompt(&cfg);
     if (g && ck) {
         CHECK(ph_ckpt_load(g, ck, len) == 0, "checkpoint loaded");
         g = ph_refresh(g, &obs);
@@ -244,6 +281,173 @@ main(int argc, char **argv)
                 same[with] += !memcmp(ga, gb, sizeof ga);
             }
         CHECK(same[1] == 8 && same[0] < 8, "same arrival map: %d of 8 with levelseed, %d of 8 without", same[1], same[0]);
+    }
+
+    /* what no observation shows (ph_hero_dump): a bag's contents with a second bag inside it, skills paid for from the
+       slots the levels gave, and for a Wizard the listed spells in place of the two a new one happens to know */
+    {
+        static const char spec[] =
+            "xl 14\n"
+            "turn 30000\n"
+            "nospells\n"
+            "spell magic missile 12000\n"
+            "spell identify\n"
+            "spellage 5000\n"
+            "spell sleep 0\n"
+            "skill attack spells expert\n"
+            "skill dagger +1\n"
+            "item let=B blessed bag of holding\n"
+            "item in=B 3 uncursed potions of healing\n"
+            "item in=B let=S uncursed sack\n"
+            "item in=S unid uncursed ring of levitation\n"
+            "item in=S uncursed wand of cancellation (0:5)\n"
+            "item in=B blessed scroll of charging\n"
+            "level depth 10\n";
+        char dump[8192], dump2[8192], rc_path[512];
+        ph_config wiz = cfg;
+        FILE *f;
+        int spells = 0;
+
+        snprintf(rc_path, sizeof rc_path, "%s.wiz", argv[2]);
+        if ((f = fopen(rc_path, "w")) != 0) {
+            fputs("OPTIONS=name:Agent,role:Wiz,race:elf,gender:female,align:chaotic,!autopickup,nobones,nolegacy,"
+                  "disclose:-i -a -v -g -c -o\n", f);
+            fclose(f);
+        }
+        wiz.options_file = rc_path;
+        g = start(&wiz);
+        rc = ph_build(g, &obs, spec, err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "cannot hold"), "a charged wand of cancellation in a sack in a bag of holding: %d %s", rc, err);
+        ph_end(g);
+        char *bad = strstr(spec, "item in=S uncursed wand"), spec2[sizeof spec];
+        size_t cut = strlen("item in=S uncursed wand of cancellation (0:5)\n");
+        memcpy(spec2, spec, (size_t) (bad - spec));
+        strcpy(spec2 + (bad - spec), bad + cut);
+        g = start(&wiz);
+        rc = ph_build(g, &obs, spec2, err, sizeof err);
+        CHECK(rc == 0, "wizard build: %s", err);
+        ph_hero_dump(g, dump, sizeof dump);
+        for (char *s = dump; (s = strstr(s, "spell ")) != 0; s++)
+            spells += s == dump || s[-1] == '\n';
+        CHECK(spells == 3 && strstr(dump, "spell magic missile 7000\n") && strstr(dump, "spell identify 15000\n")
+              && strstr(dump, "spell sleep 0\n"), "spells: only the three listed, aged 5,000 turns\n%s", dump);
+        /* 13 slots from 13 levels; attack spells basic -> skilled -> expert costs 1 + 2, dagger unskilled -> basic 1 */
+        CHECK(strstr(dump, "slots 9\n") && strstr(dump, "skill attack spells 4\n") && strstr(dump, "skill dagger 2\n"),
+              "skills and slots\n%s", dump);
+        CHECK(has_item("bag of holding containing 3 items"), "the bag's name counts its stacks");
+        CHECK(strstr(dump, "in B 3 uncursed potions of healing\t") && strstr(dump, "in B an uncursed sack containing 1 item\t")
+              && strstr(dump, "in B a blessed scroll of charging\t") && strstr(dump, "in S an uncursed ") && !strstr(dump, "levitation")
+              && strstr(dump, "inv B a blessed bag of holding containing 3 items\t"),
+              "bag contents\n%s", dump);
+        size_t wl = 0;
+        void *wck = ph_ckpt_save(g, &wl);
+        ph_end(g);
+        g = start_at_prompt(&wiz);
+        if (g && wck) {
+            CHECK(ph_ckpt_load(g, wck, wl) == 0, "wizard checkpoint loaded");
+            g = ph_refresh(g, &obs);
+            ph_hero_dump(g, dump2, sizeof dump2);
+            CHECK(!strcmp(dump, dump2), "the same hidden state after a checkpoint load\n%s\n%s", dump, dump2);
+        }
+        ph_ckpt_free(wck);
+        ph_end(g);
+        g = start(&wiz);
+        rc = ph_build(g, &obs, "item let=B blessed bag of holding\nitem in=B uncursed bag of holding\n", err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "cannot hold"), "a bag of holding in a bag of holding: %d %s", rc, err);
+        ph_end(g);
+        g = start(&wiz);
+        rc = ph_build(g, &obs, "item in=Q uncursed dagger\n", err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "no such container"), "no container Q: %d %s", rc, err);
+        ph_end(g);
+    }
+
+    /* Luck, alignment record, prayer timeout, the god's anger and genocides, read back with ph_hero_dump. The day's moon
+       and Friday the 13th are part of the game's Luck, so luck is checked against a build with luck 0 */
+    {
+        char dump[8192], dump2[8192], rc_path[512];
+        ph_config dwarf = cfg;
+        FILE *f;
+        int base, pets[2], days[2] = { 0, 0 };
+
+        /* the clock seed sets the moon: luck N gives N on an ordinary day and N + 1 (at most 10) under a full moon */
+        for (unsigned long s = 1; s <= 40 && !(days[0] && days[1]); s++) {
+            ph_config day = cfg;
+
+            day.seeded_clock = 1, day.clock_seed = s * 2654435761UL;
+            g = start(&day);
+            rc = ph_build(g, &obs, "luck 0\n", err, sizeof err);
+            ph_hero_dump(g, dump, sizeof dump);
+            base = dump_int(dump, "luck");
+            CHECK(rc == 0 && base >= -1 && base <= 1 && !strstr(dump, "genocided "), "luck 0: %d %s base %d", rc, err, base);
+            ph_end(g);
+            if (base < 0 || days[base])
+                continue;
+            days[base] = 1;
+            for (int luck = -10; luck <= 10; luck += 5) {
+                char spec[64];
+                int want = luck + base > 10 ? 10 : luck + base;
+
+                snprintf(spec, sizeof spec, "luck %d\n", luck);
+                g = start(&day);
+                rc = ph_build(g, &obs, spec, err, sizeof err);
+                ph_hero_dump(g, dump, sizeof dump);
+                CHECK(rc == 0 && dump_int(dump, "luck") == want, "luck %d on a day worth %d: %d, want %d", luck, base,
+                      dump_int(dump, "luck"), want);
+                ph_end(g);
+            }
+        }
+        CHECK(days[0] && days[1], "luck on an ordinary day and under a full moon: %d %d", days[0], days[1]);
+        g = start(&cfg);
+        rc = ph_build(g, &obs, "xl 14\nturn 30000\nalign 37\nprayer 123\nanger 2\ngenocide master mind flayer\ngenocide mind flayer\n"
+                               "genocide electric eel\nlevel medusa at up\n", err, sizeof err);
+        ph_hero_dump(g, dump, sizeof dump);
+        CHECK(rc == 0 && dump_int(dump, "align") == 37 && dump_int(dump, "prayer") == 123 && dump_int(dump, "anger") == 2
+              && strstr(dump, "genocided mind flayer\n") && strstr(dump, "genocided master mind flayer\n")
+              && strstr(dump, "genocided electric eel\n"), "piety and genocides: %d %s\n%s", rc, err, dump);
+        size_t pl = 0;
+        void *pck = ph_ckpt_save(g, &pl);
+        ph_end(g);
+        g = start_at_prompt(&cfg);
+        if (g && pck) {
+            CHECK(ph_ckpt_load(g, pck, pl) == 0, "piety checkpoint loaded");
+            g = ph_refresh(g, &obs);
+            ph_hero_dump(g, dump2, sizeof dump2);
+            CHECK(!strcmp(dump, dump2), "the same piety and genocides after a checkpoint load\n%s\n%s", dump, dump2);
+        }
+        ph_ckpt_free(pck);
+        ph_end(g);
+        /* a genocided species dies out on the level the hero stands on: the kept pet, a kitten or a little dog */
+        for (int with = 0; with < 2; with++) {
+            g = start(&cfg);
+            rc = ph_build(g, &obs, with ? "pet keep\ngenocide kitten\ngenocide little dog\n" : "pet keep\n", err, sizeof err);
+            CHECK(rc == 0, "pet build: %s", err);
+            pets[with] = pets_in_view();
+            ph_end(g);
+        }
+        CHECK(pets[0] == 1 && pets[1] == 0, "pets in view: %d kept, %d with its species genocided", pets[0], pets[1]);
+        g = start(&cfg);
+        rc = ph_build(g, &obs, "genocide grue\n", err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "genocide grue"), "genocide of no species: %d %s", rc, err);
+        ph_end(g);
+        g = start(&cfg);
+        rc = ph_build(g, &obs, "genocide Medusa\n", err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "genocide Medusa"), "genocide of a unique: %d %s", rc, err);
+        ph_end(g);
+        snprintf(rc_path, sizeof rc_path, "%s.dwarf", argv[2]);
+        if ((f = fopen(rc_path, "w")) != 0) {
+            fputs("OPTIONS=name:Agent,role:Val,race:dwarf,gender:female,align:lawful,!autopickup,nobones,nolegacy,"
+                  "disclose:-i -a -v -g -c -o\n", f);
+            fclose(f);
+        }
+        dwarf.options_file = rc_path;
+        g = start(&dwarf);
+        rc = ph_build(g, &obs, "genocide dwarf\n", err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "genocide dwarf"), "genocide of the hero's race: %d %s", rc, err);
+        ph_end(g);
+        g = start(&dwarf);
+        rc = ph_build(g, &obs, "genocide dwarf lord\nanger -1\n", err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "anger"), "negative anger: %d %s", rc, err);
+        ph_end(g);
     }
 
     /* refusals */

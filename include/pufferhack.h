@@ -119,6 +119,11 @@ int ph_in_getpos(ph_game *game);
    are ph_ckpt_save, and for each episode ph_ckpt_load + ph_set_seed. */
 int ph_build(ph_game *game, ph_obs *obs, const char *spec, char *err, size_t errlen);
 
+/* what a start state holds that no observation shows, as text lines: free skill slots, skill levels, spells with their
+   retention, Luck, alignment record, prayer timeout, the god's anger, genocided species, the true type of each carried
+   object and what is inside each carried container (src/ph_build.c ph_build_dump). Returns the length it needs. */
+int ph_hero_dump(ph_game *game, char *buf, int cap);
+
 void ph_set_seed(ph_game *game, unsigned long core, unsigned long disp, int reseed, unsigned long lgen);
 void ph_get_seed(ph_game *game, unsigned long *core, unsigned long *disp, int *reseed, unsigned long *lgen, int *use_lgen);
 
