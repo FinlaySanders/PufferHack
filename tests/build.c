@@ -205,6 +205,19 @@ main(int argc, char **argv)
     CHECK(bl[PH_BL_DNUM] == 1 && bl[PH_BL_DEPTH] == 40, "gehennom depth 40: dnum %ld depth %ld", bl[PH_BL_DNUM], bl[PH_BL_DEPTH]);
     ph_end(g);
 
+    /* DUNGEON:last is that dungeon's bottom level: one below it does not exist */
+    g = start(&cfg);
+    rc = ph_build(g, &obs, "level gehennom:last at up\n", err, sizeof err);
+    long bottom = bl[PH_BL_DLEVEL];
+    CHECK(rc == 0 && bl[PH_BL_DNUM] == 1 && bottom >= 20, "gehennom:last: %d %s dnum %ld dlevel %ld", rc, err, bl[PH_BL_DNUM], bottom);
+    ph_end(g);
+    g = start(&cfg);
+    char below[64];
+    snprintf(below, sizeof below, "level gehennom:%ld\n", bottom + 1);
+    rc = ph_build(g, &obs, below, err, sizeof err);
+    CHECK(rc != 0 && strstr(err, "no such dungeon level"), "gehennom:%ld: %d %s", bottom + 1, rc, err);
+    ph_end(g);
+
     /* the hero arrives on the Castle's up stairs (a monster standing there is moved, as goto_level would): no two share a square */
     {
         extern int nle_check_monsters(void *, char *, size_t);

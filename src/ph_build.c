@@ -48,7 +48,8 @@
  *   level WHERE [at up|down|random|X,Y]   WHERE: a special level (castle medusa valley sanctum oracle bigrm minetn
  *                            minend soko1..soko4 wizard1..3 fakewiz1/2 juiblex orcus asmodeus baalz tower1..3 knox
  *                            earth air fire water astral rogue), DUNGEON:N (doom, mines, sokoban, quest, ludios,
- *                            gehennom, vlad, planes, or a dungeon's full name; N its level), DUNGEON depth N (the level
+ *                            gehennom, vlad, planes, or a dungeon's full name; N its level, or last: its bottom level,
+ *                            e.g. gehennom:last for the vibrating square), DUNGEON depth N (the level
  *                            of that dungeon at depth N), or depth N (main dungeon)
  * On an error the game is left part-built: end it. */
 
@@ -266,7 +267,9 @@ blevel(char *where, d_level *out)
         for (i = 0; i < MAXDUNGEON && dungeons[i].dname[0]; i++)
             if (!strcmpi(dungeons[i].dname, dn))
                 break;
-        if (i == MAXDUNGEON || !dungeons[i].dname[0] || !bint(colon + 1, &n) || n < 1 || n > dungeons[i].num_dunlevs)
+        if (i < MAXDUNGEON && dungeons[i].dname[0] && !strcmp(colon + 1, "last"))
+            n = dungeons[i].num_dunlevs;
+        else if (i == MAXDUNGEON || !dungeons[i].dname[0] || !bint(colon + 1, &n) || n < 1 || n > dungeons[i].num_dunlevs)
             return BERR("level %s:%s: no such dungeon level", where, colon + 1);
         out->dnum = i;
         out->dlevel = (xchar) n;
