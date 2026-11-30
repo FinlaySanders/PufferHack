@@ -1,6 +1,6 @@
 # Provenance
 
-- **NetHack 3.6.6** (NetHack DevTeam, 2020): the game. `src/`, `include/`, `dat/`, `util/`, `win/tty/`, `doc/`.
+- **NetHack 3.6.6** (NetHack DevTeam, 2020): the game. `src/`, `include/`, `dat/`, `util/`, `win/tty/`, and its `doc/` as `docs/nethack/`.
 - **NLE** (NetHack Learning Environment, Facebook AI Research, now NetHack-LE): the RL window port `win/rl/`, `src/nle.c`,
   `src/nlernd.c` and the observation layout. PufferHack's game matches NLE 0.9.0, the last NLE release on NetHack 3.6.6.
 - **fast-nle** (github.com/FinlaySanders/fast-nle): many games per process, the per-game context, checkpoints, the allocation

@@ -104,8 +104,8 @@ arrays of at most 40 rooms (glibc 2.17, 2.28, 2.37, 2.38 and 2.39 checked
 from source and on 4,709 in-game tie sorts; the unstable fallbacks need a
 malloc failure or 51+ elements). Stock on glibc therefore needs no patch.
 musl and macOS libc are not stable and are not matched. The earlier fix, a
-geometry tiebreak (ly, hx, hy) mirrored into stock by
-`tools/stock_record.patch`, differed from every glibc stock build on 1,186
+geometry tiebreak (ly, hx, hy) mirrored into stock by a patch (fast-nle's
+`tools/stock_record.patch`), differed from every glibc stock build on 1,186
 of 10,512 harness games; that hunk no longer mirrors the engine.
 
 ## Practical rules
