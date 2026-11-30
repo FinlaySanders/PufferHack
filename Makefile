@@ -154,61 +154,20 @@ bench/phbench: bench/phbench.c include/pufferhack.h verify/src/keylog.h
 
 -include $(OBJS:.o=.d)
 
-test: all
-	rm -rf $(BUILD)/test && mkdir -p $(BUILD)/test && cp -r $(BUILD)/dat $(BUILD)/test/hack
-	printf 'OPTIONS=name:Agent,role:Val,race:human,gender:female,align:neutral,!autopickup,nobones,nolegacy,disclose:-i -a -v -g -c -o\n' > $(BUILD)/test/nhrc
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/smoke tests/smoke.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	touch $(BUILD)/test/stamp && ls -d $${TMPDIR:-/dev/shm}/pufferhack-* 2>/dev/null | sort > $(BUILD)/test/vardirs.before; true
-	TMPDIR= $(BUILD)/test/smoke $(abspath $(BUILD))/dat $(BUILD)/test/nhrc
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/build tests/build.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/build $(abspath $(BUILD))/dat $(BUILD)/test/nhrc
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/engrid tests/engrid.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/engrid $(abspath $(BUILD))/dat
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/wishid tests/wishid.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/wishid $(abspath $(BUILD))/dat
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/kprops tests/kprops.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/kprops $(abspath $(BUILD))/dat
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/idpref tests/idpref.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/idpref $(abspath $(BUILD))/dat
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/tried tests/tried.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/tried $(abspath $(BUILD))/dat
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/floor tests/floor.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/floor $(abspath $(BUILD))/dat
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/route tests/route.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	TMPDIR= $(BUILD)/test/route $(abspath $(BUILD))/dat
-	test -z "$$(find $(BUILD)/dat -newer $(BUILD)/test/stamp)" || { echo "FAIL: the game wrote into the data directory"; exit 1; }
-	ls -d /dev/shm/pufferhack-* /tmp/pufferhack-* 2>/dev/null | sort | comm -13 $(BUILD)/test/vardirs.before - | \
-	  { ! grep . || { echo "FAIL: a private game directory was left behind"; exit 1; }; }
-	printf 'OPTIONS=name:Agent,role:Val,race:human,gender:female,align:neutral,nosuchoption\n' > $(BUILD)/test/badrc
-	$(CC) -O1 -Iinclude -Isrc/third_party/fcontext/include -Itests -o $(BUILD)/test/badoptions tests/badoptions.c -L$(BUILD) -lpufferhack \
-	  -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/badoptions $(BUILD)/test/hack $(BUILD)/test/badrc
-	$(CC) -O1 -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify/src -o $(BUILD)/test/teardown \
-	  tests/teardown.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/teardown $(abspath $(BUILD))/dat $(abspath $(BUILD))/test tests/teardown.keys
-	$(CC) $(DEFS) $(INCS) -O1 $(WARN) -o $(BUILD)/test/rndargs tests/rndargs.c src/rnd.c src/isaac64.c
-	$(BUILD)/test/rndargs
-	cp -r $(BUILD)/dat $(BUILD)/test/hackB
-	$(CC) -O1 -Iinclude -Isrc/third_party/fcontext/include -Itests -o $(BUILD)/test/caches tests/caches.c -L$(BUILD) -lpufferhack \
-	  -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/caches $(BUILD)/test/hack $(BUILD)/test/hackB $(BUILD)/test
-	$(CC) -O1 -Iinclude -Isrc/third_party/fcontext/include -Itests -o $(BUILD)/test/latebind tests/latebind.c -L$(BUILD) -lpufferhack \
-	  -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/latebind $(BUILD)/test/hack
-	$(CC) -O1 -Iinclude -Isrc/third_party/fcontext/include -Itests -o $(BUILD)/test/ckptopts tests/ckptopts.c -L$(BUILD) -lpufferhack \
-	  -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/ckptopts $(BUILD)/test/hack
-	$(CC) -O1 -Iinclude -Isrc/third_party/fcontext/include -Itests -o $(BUILD)/test/ckpt_save tests/ckpt_save.c -L$(BUILD) -lpufferhack \
-	  -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/ckpt_save $(BUILD)/test/hack
-	$(CC) -O1 -Iinclude -Isrc/third_party/fcontext/include -Itests -o $(BUILD)/test/ckpt_history tests/ckpt_history.c -L$(BUILD) -lpufferhack \
-	  -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/ckpt_history $(BUILD)/test/hack
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/ckpt_diff tests/ckpt_diff.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	$(BUILD)/test/ckpt_diff $(abspath $(BUILD))/dat
-	$(CC) -O1 -Wall -Wextra -Iinclude -o $(BUILD)/test/config tests/config.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	rm -rf $(BUILD)/test/config.d && mkdir -p $(BUILD)/test/config.d && $(BUILD)/test/config $(abspath $(BUILD))/dat $(BUILD)/test/config.d
-	$(CC) -O1 -Wall -Wextra -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify/src \
-	  -o $(BUILD)/test/keylog tests/keylog.c -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
-	rm -rf $(BUILD)/test/keylog.d $(BUILD)/test/keylog367.d && $(BUILD)/test/keylog $(abspath $(BUILD))/dat $(BUILD)/test/keylog.d 20 1000 \
-	  && $(BUILD)/test/keylog $(abspath $(BUILD))/dat $(BUILD)/test/keylog367.d 20 1000 367
+# make test: every test in tests/ (tests/README.md), built against the library and run by tests/run.sh
+TESTS = smoke build engrid wishid kprops idpref tried floor route badoptions teardown caches latebind ckptopts ckpt_save \
+  ckpt_history ckpt_diff config keylog
+TFLAGS = -O1 -Wall -Wextra -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify/src \
+  -Itests
+
+$(BUILD)/test/%: tests/%.c $(BUILD)/libpufferhack.so $(HDRS) tests/engine.h $(wildcard verify/src/*.h)
+	@mkdir -p $(@D)
+	$(CC) $(TFLAGS) -o $@ $< -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
+
+# rndargs builds the engine's own rnd.c, not the library
+$(BUILD)/test/rndargs: tests/rndargs.c src/rnd.c src/isaac64.c $(HDRS)
+	@mkdir -p $(@D)
+	$(CC) $(DEFS) $(INCS) -O1 $(WARN) -o $@ tests/rndargs.c src/rnd.c src/isaac64.c
+
+test: all $(addprefix $(BUILD)/test/,$(TESTS) rndargs)
+	sh tests/run.sh $(BUILD)

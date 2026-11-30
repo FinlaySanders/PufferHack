@@ -15,7 +15,8 @@ static const int keys[] = { 35, 97, 110, 110, 111, 116, 97, 116, 101, 13, 102, 1
 static nle_obs obs;
 static short glyphs[21 * 79];
 static long blstats[NLE_BLSTATS_SIZE];
-static unsigned char msg[NLE_MESSAGE_SIZE], tty[NLE_TERM_LI * NLE_TERM_CO], ttyc[NLE_TERM_LI * NLE_TERM_CO], cur[2];
+static unsigned char msg[NLE_MESSAGE_SIZE], tty[NLE_TERM_LI * NLE_TERM_CO], cur[2];
+static signed char ttyc[NLE_TERM_LI * NLE_TERM_CO];
 static int misc[NLE_MISC_SIZE];
 static unsigned long long dig[2][NKEYS + 1][PHD_NCOMP];
 static unsigned char before[1 << 20], isptr[1 << 20];
