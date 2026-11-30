@@ -136,17 +136,17 @@ clean:
 verify: all
 	$(MAKE) -C verify all stock
 
-# the check build: every cache audited against stock's state after every key (src/ph_shadow.c), in build-shadow/
+# the check build: every cache audited against stock's state after every key (src/ph_shadow.c), in build/shadow/
 shadow:
-	$(MAKE) BUILD=build-shadow XDEFS=-DPH_SHADOW all
+	$(MAKE) BUILD=build/shadow XDEFS=-DPH_SHADOW all
 
-# the phase-timing build: cycles and RNG draws per phase of a turn (src/ph_phases.c), in build-phases/
+# the phase-timing build: cycles and RNG draws per phase of a turn (src/ph_phases.c), in build/phases/
 phases:
-	$(MAKE) BUILD=build-phases XDEFS=-DPH_PHASES all
+	$(MAKE) BUILD=build/phases XDEFS=-DPH_PHASES all
 
 # the throughput benchmark: bench/README.md
 bench: all bench/phbench
-# a profile-guided library in build-pgo/, trained on the recorded games in bench/pgo-train.tar.gz (bench/pgo.sh)
+# a profile-guided library in build/pgo/, trained on the recorded games in bench/pgo-train.tar.gz (bench/pgo.sh)
 pgo: bench/phbench
 	bash bench/pgo.sh
 bench/phbench: bench/phbench.c include/pufferhack.h verify/src/keylog.h

@@ -1,4 +1,4 @@
-/* ph_shadow.c: the check build's cache audit (make shadow: -DPH_SHADOW, build-shadow/). After every key nle_step calls
+/* ph_shadow.c: the check build's cache audit (make shadow: -DPH_SHADOW, build/shadow/). After every key nle_step calls
    ph_shadow_audit(), which recomputes each cache the engine keeps beside stock's state from that state alone. A mismatch
    aborts with the cache, the cell and both values, so a verifier run fails at the key where a cache stopped telling the truth,
    whether or not the game has used the wrong value yet. Nothing here writes game state or draws a random number. */

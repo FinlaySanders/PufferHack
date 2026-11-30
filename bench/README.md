@@ -28,7 +28,7 @@ On a 14900K's 8 P-cores (the grid, 2026-11-12, `bench/history.tsv`):
 
 With the trainer's fills the numbers are within noise of these.
 
-`make pgo` builds a profile-guided library in `build-pgo/` (`bench/pgo.sh`). Its profile comes from 48 young and 48
+`make pgo` builds a profile-guided library in `build/pgo/` (`bench/pgo.sh`). Its profile comes from 48 young and 48
 champion games bundled in `bench/pgo-train.tar.gz` (110 KB). They come from the ci corpus, not from the trained corpus the
 bench plays.
 
@@ -72,7 +72,7 @@ the library's hash, so a number can always be traced to what produced it.
 
 ## Where the time goes
 
-`bench/attribute.sh [GAMES_PER_CORE]` builds the engine with `-g` into `build-prof/`; `-g` changes no instruction. It then
+`bench/attribute.sh [GAMES_PER_CORE]` builds the engine with `-g` into `build/prof/`; `-g` changes no instruction. It then
 samples one pinned worker on both workloads (`phbench --sample`: the program counter every 200 us of CPU time, from
 `SIGPROF`), and `attribute.py` charges each sample to the innermost function `addr2line` names. Code inlined from another
 function counts against that function. Each function counts against its file's subsystem (`bench/subsystems.tsv`).
@@ -83,7 +83,7 @@ slow the engine through its cache footprint, so only `ab.sh` or the grid decides
 
 ## Time per phase of a turn
 
-`make phases` builds the engine into `build-phases/` with a timer on each phase of a turn:
+`make phases` builds the engine into `build/phases/` with a timer on each phase of a turn:
 - the hero's command and the message text;
 - monster movement, and under it one monster's turn, the far fast path, `m_move`, `dog_move`, `mfndpos` and `mattacku`;
 - the per-turn sweeps (distress, the movement allotment, timers, regions, sounds, searching);
@@ -94,7 +94,7 @@ slow the engine through its cache footprint, so only `ab.sh` or the grid decides
 
 ```
 make phases
-bench/phbench bench/mature.tsv --lib build-phases --cpus 2 --games-per-core 37 --trainer
+bench/phbench bench/mature.tsv --lib build/phases --cpus 2 --games-per-core 37 --trainer
 ```
 
 Each phase's cycles are TSC cycles (3.19 GHz on the 14900K), exclusive of the phases it calls. The timer's own cost is

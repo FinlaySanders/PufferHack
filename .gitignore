@@ -10,7 +10,3 @@ build/
 /bench/phbench
 /bench/young.tsv
 /bench/mature.tsv
-/build-shadow/
-/build-prof/
-/build-phases/
-/build-pgo/

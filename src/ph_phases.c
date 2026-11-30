@@ -1,4 +1,4 @@
-/* ph_phases.c: the phase-timing build (make phases: -DPH_PHASES, build-phases/). Each PH_SCOPE (include/ph_phases.h) is a phase:
+/* ph_phases.c: the phase-timing build (make phases: -DPH_PHASES, build/phases/). Each PH_SCOPE (include/ph_phases.h) is a phase:
    its cycles are timed exclusive of the phases it calls, and the core RNG's draws are counted per phase. The timer stops while
    a game waits for a key, so each game's phases are its own. Two tables: keys inside the bench's timed window
    (ph_phases_window) and everything else (game starts and ends, untimed replay). One worker: the counters are plain globals

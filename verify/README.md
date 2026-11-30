@@ -431,12 +431,12 @@ them (about 125) is a panic stock has too, at the same key. A further 56,000 fre
 
 ## The check build
 
-`make shadow` builds the engine into `build-shadow/` with `-DPH_SHADOW`. After every key, `nle_step` calls
+`make shadow` builds the engine into `build/shadow/` with `-DPH_SHADOW`. After every key, `nle_step` calls
 `ph_shadow_audit()` (`src/ph_shadow.c`). It recomputes each cache the engine keeps beside stock's state from that state
 alone, and on a mismatch exits with status 86, naming the cache, the cell and both values. The message goes to stderr
 (`phv` keeps it with `PHV_STDERR=1`) and, with `PH_SHADOW_LOG=FILE`, to FILE.
 
-A verifier run on the check build (`verify/certify.sh quick build-shadow`) therefore fails at the key where a cache stopped
+A verifier run on the check build (`verify/certify.sh quick build/shadow`) therefore fails at the key where a cache stopped
 telling the truth, whether or not the game has used the wrong value yet. Nothing in the audit writes game state or draws a
 random number, so the check build plays every game exactly as the release build does.
 

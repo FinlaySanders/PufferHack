@@ -34,7 +34,7 @@ for fn in files:
         if cur is not None and i + 1 < len(r):
             if cur not in where:
                 path = r[i + 1].split(':')[0]
-                rel = path.split('/build-prof/')[-1] if '/build-prof/' in path else path
+                rel = path.split('/build/prof/')[-1] if '/build/prof/' in path else path
                 for root in ('src/', 'win/', 'include/'):
                     if root in rel:
                         rel = rel[rel.index(root):]
