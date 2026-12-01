@@ -228,6 +228,10 @@ typedef struct nle_globals {
     const char *build_spec;
     int build_state;
     char build_err[256];
+
+    /* moves the hero has spent (allmain's moveloop, each time a command or an occupation step took time): a command that
+       leaves it unchanged was refused or cancelled. Per game, not checkpointed */
+    long moves_used;
 } nle_ctx_t;
 
 /* the action that runs ph_build_run() inside the game (win/rl/winrl.cc getch_method); not a key */

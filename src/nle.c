@@ -922,6 +922,21 @@ nle_ext_known(long e)
     return FALSE;
 }
 
+/* allmain's moveloop, each time the hero's command or occupation step took time */
+void
+nle_note_move(void)
+{
+    if (current_nle_ctx)
+        current_nle_ctx->moves_used++;
+}
+
+/* moves the hero has spent so far in this game: unchanged across a command means it was refused or cancelled */
+long
+nle_moves_used(nle_ctx_t *nle)
+{
+    return nle->moves_used;
+}
+
 int
 nle_known_props(nle_ctx_t *nle)
 {

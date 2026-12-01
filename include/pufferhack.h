@@ -153,6 +153,7 @@ int ph_spells(ph_game *game, short *ids, signed char *levels, signed char *fails
 int ph_cast_blocked(ph_game *game);
 int ph_intrinsics(ph_game *game);
 int ph_known_props(ph_game *game); /* 32 bits: intrinsics + extrinsics whose source is identified (nle.c) */
+long ph_moves_used(ph_game *game); /* moves the hero has spent: unchanged across a command = refused or cancelled */
 void ph_set_id_pref(ph_game *game, int letter); /* the item the next identify menu picks first (0 none) */
 void ph_route_info(ph_game *game, int *mines_fork, int *minetown); /* Mines branch depth, Minetown depth */
 int ph_special_level(ph_game *game); /* bits: 1 Medusa 2 Castle 4 Sokoban 8 Mines 16 Valley 32 Gehennom 64 Minetown */

@@ -6,6 +6,7 @@
 /* various code that was replicated in *main.c */
 
 #include "hack.h"
+void nle_note_move(void); /* nle.c: count a move the hero spent */
 #include <ctype.h>
 
 #ifndef NO_SIGNAL
@@ -106,6 +107,7 @@ boolean resuming;
         if (context.move) {
             /* actual time passed */
             youmonst.movement -= NORMAL_SPEED;
+            nle_note_move();
 
             do { /* hero can't move this turn loop */
                 wtcap = encumber_msg();

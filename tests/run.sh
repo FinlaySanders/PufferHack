@@ -21,6 +21,7 @@ run() {  # run LABEL TEST ARGS...
 run smoke smoke "$D" "$T/nhrc"
 run build build "$D" "$T/nhrc"
 run kitkeep kitkeep "$D" "$T/nhrc"
+run movesused movesused "$D" "$T/nhrc"
 run engrid engrid "$D"
 run wishid wishid "$D"
 run kprops kprops "$D"
