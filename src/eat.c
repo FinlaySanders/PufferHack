@@ -350,6 +350,7 @@ struct obj *otmp;
     return nut;
 }
 
+/* might destroy otmp if hero drops it (X-eatdrop: then 0, as NetHack 3.7) */
 STATIC_OVL struct obj *
 touchfood(otmp)
 struct obj *otmp;
@@ -373,6 +374,8 @@ struct obj *otmp;
             sellobj_state(SELL_DONTSELL);
             dropy(otmp);
             sellobj_state(SELL_NORMAL);
+            if (!obj_here(otmp, u.ux, u.uy)) /* lava or water took it */
+                otmp = (struct obj *) 0;
         } else {
             otmp->nomerge = 1; /* used to prevent merge */
             otmp = addinv(otmp);
@@ -1681,7 +1684,9 @@ struct obj *otmp;
     if (!tp && !nonrotting_corpse(mnum) && (otmp->orotten || !rn2(7))) {
         if (rottenfood(otmp)) {
             otmp->orotten = TRUE, nh_inv_touch(otmp);
-            (void) touchfood(otmp);
+            otmp = touchfood(otmp);
+            if (!otmp)
+                return 1;
             retcode = 1;
         }
 
@@ -2631,10 +2636,13 @@ doeat()
         context.victual.piece = touchfood(otmp);
         if (context.victual.piece)
             context.victual.o_id = context.victual.piece->o_id;
+        else
+            do_reset_eat();
         You("resume %syour meal.",
             (context.victual.usedtime + 1 >= context.victual.reqtime)
             ? "the last bite of " : "");
-        start_eating(context.victual.piece, FALSE);
+        if (context.victual.piece)
+            start_eating(context.victual.piece, FALSE);
         return 1;
     }
 
@@ -2652,8 +2660,11 @@ doeat()
     already_partly_eaten = otmp->oeaten ? TRUE : FALSE;
     context.victual.o_id = 0;
     context.victual.piece = otmp = touchfood(otmp);
-    if (context.victual.piece)
-        context.victual.o_id = context.victual.piece->o_id;
+    if (!otmp) {
+        do_reset_eat();
+        return 1;
+    }
+    context.victual.o_id = otmp->o_id;
     context.victual.usedtime = 0;
 
     /* Now we need to calculate delay and nutritional info.
