@@ -29,6 +29,10 @@
  *   achieve NAME             u.uachieve field (amulet bell book menorah enter_gehennom mines_luckstone finish_sokoban
  *                            killed_medusa)
  *   levelseed N              the level is made from this RNG seed whatever the kit before it (same N, same level)
+ *   kitkeep F SEED           kit dropout (with keep): each carried item stays with probability F, an item in a container
+ *                            like any other and a container while anything in it stays; the Amulet, Bell, Candelabrum and
+ *                            Book always stay. The draws come from SEED in a fixed order, not from the game's RNG, so one
+ *                            SEED gives kits nested across F and the game's own random stream is the same for every F
  *   killed NAME              a unique monster the hero has already killed (born, died, extinct: a special level made
  *                            later leaves it out, as for the Medusa a hero below her level has passed); Medusa also
  *                            sets killed_medusa
@@ -75,6 +79,76 @@ static const struct { const char *name; int prop; } bprops[] = {
     { "antimagic", ANTIMAGIC }, { "halluc_res", HALLUC_RES }, { "jumping", JUMPING }, { "invis", INVIS },
     { "displaced", DISPLACED },
 };
+
+/* kitkeep: splitmix64 draws in [0,1) */
+static unsigned long kk_state;
+
+static double
+kk_draw()
+{
+    unsigned long z = (kk_state += 0x9E3779B97F4A7C15UL);
+
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+    return (double) ((z ^ (z >> 31)) >> 11) / 9007199254740992.0;
+}
+
+static boolean
+kk_always(obj)
+struct obj *obj;
+{
+    return obj->otyp == AMULET_OF_YENDOR || obj->otyp == BELL_OF_OPENING || obj->otyp == CANDELABRUM_OF_INVOCATION
+           || obj->otyp == SPE_BOOK_OF_THE_DEAD;
+}
+
+/* the contents of a container: each draws in turn (a container before what it holds); the ones that go are freed;
+   returns whether anything inside stays */
+static boolean
+kk_contents(box, keep)
+struct obj *box;
+double keep;
+{
+    struct obj *obj, *next;
+    boolean any = FALSE, gone = FALSE;
+
+    for (obj = box->cobj; obj; obj = next) {
+        boolean stays = kk_draw() < keep || kk_always(obj);
+
+        next = obj->nobj;
+        if (Has_contents(obj) && kk_contents(obj, keep))
+            stays = TRUE;
+        if (stays) {
+            any = TRUE;
+        } else {
+            obj_extract_self(obj);
+            obfree(obj, (struct obj *) 0);
+            gone = TRUE;
+        }
+    }
+    if (gone)
+        box->owt = weight(box);
+    return any;
+}
+
+static void
+kk_kit(keep)
+double keep;
+{
+    struct obj *obj, *next;
+
+    for (obj = invent; obj; obj = next) {
+        boolean stays = kk_draw() < keep || kk_always(obj);
+
+        next = obj->nobj;
+        if (Has_contents(obj) && kk_contents(obj, keep))
+            stays = TRUE;
+        if (!stays) {
+            if (obj->owornmask)
+                remove_worn_item(obj, FALSE);
+            useupall(obj);
+        }
+    }
+}
 
 static const struct { const char *alias, *name; } bdungeons[] = {
     { "doom", "The Dungeons of Doom" }, { "main", "The Dungeons of Doom" }, { "mines", "The Gnomish Mines" },
@@ -765,6 +839,19 @@ ph_build_run()
                     err = BERR("levelseed: the game has its own level-generation seed");
                 else
                     have_lseed = 1;
+            } else if (!strcmp(w, "kitkeep")) {
+                char *fv = bnext(&p), *sv = bnext(&p);
+                double keep;
+                unsigned long seed;
+
+                if (!fv || !sv || sscanf(fv, "%lf", &keep) != 1 || keep < 0 || keep > 1 || sscanf(sv, "%lu", &seed) != 1)
+                    err = BERR("kitkeep F SEED (F in 0..1)");
+                else if (!keep_inv)
+                    err = BERR("kitkeep needs keep (the inventory is cleared otherwise)");
+                else if (pass == 3) {
+                    kk_state = seed;
+                    kk_kit(keep);
+                }
             } else if (!strcmp(w, "killed")) {
                 while (*p == ' ' || *p == '\t')
                     p++;

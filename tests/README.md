@@ -10,6 +10,7 @@ The public API:
 - `build.c`: `ph_build` start states. A Valkyrie rebuilt at the Castle with a late-game kit (level, HP, attributes,
   intrinsics, worn items read back from the observation) and played on; a checkpoint of it loaded into a second game
   gives the same state; the Astral Plane with the Amulet; the Mines; and specs that must be refused.
+- `kitkeep.c`: kit dropout (`kitkeep F SEED` in a `ph_build` spec). `kitkeep 0` leaves only the Amulet, with the worn items' properties gone and AC back up; `kitkeep 1` changes nothing; one seed gives the same kit twice and kits nested across F; an item kept inside a sack keeps the sack and the bag holding it.
 - `floor.c`: `ph_build floor TEXT` puts the object on a square 2..12 steps from the hero (identified unless `unid`).
 - `route.c`: `ph_route_info`: the Mines branch at main depth 2..4 and Minetown 3..4 levels into the Mines;
   `ph_special_level` bit 64 marks Minetown and nowhere else.
