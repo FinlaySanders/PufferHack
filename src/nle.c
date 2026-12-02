@@ -407,7 +407,10 @@ write_ttyrec_data(void *buf, int length)
     BZ2_bzWrite(&bzerror, nle->ttyrec_bz2, buf, length);
     assert(bzerror == BZ_OK);
 #else
-    assert(fwrite(buf, 1, length, nle->ttyrec) == length);
+    size_t w = fwrite(buf, 1, length, nle->ttyrec); /* not inside assert: release builds (NDEBUG) drop the call */
+
+    assert(w == (size_t) length);
+    (void) w;
 #endif
     return TRUE;
 }
