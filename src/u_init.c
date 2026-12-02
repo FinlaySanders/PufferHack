@@ -652,12 +652,17 @@ static const struct def_skill Skill_W[] = {
     { P_NONE, 0 }
 };
 
+/* where the hero's starting knowledge of each type came from: 1 the kit's items, 2 the role or race (ph_build drops the
+   kit's with the kit) */
+unsigned char ph_disco_src[NUM_OBJECTS];
+
 STATIC_OVL void
 knows_object(obj)
 register int obj;
 {
     discover_object(obj, TRUE, FALSE);
     objects[obj].oc_pre_discovered = 1; /* not a "discovery" */
+    ph_disco_src[obj] = 2;
 }
 
 /* Know ordinary (non-magical) objects of a certain class,
@@ -677,6 +682,7 @@ void
 u_init()
 {
     PH_SCOPE(PH_CHAR);
+    (void) memset(ph_disco_src, 0, sizeof ph_disco_src);
     register int i;
     struct u_roleplay tmpuroleplay = u.uroleplay; /* set by rcfile options */
 
@@ -1217,10 +1223,16 @@ register struct trobj *trop;
         obj = addinv(obj);
 
         /* Make the type known if necessary */
-        if (OBJ_DESCR(objects[otyp]) && obj->known)
+        if (OBJ_DESCR(objects[otyp]) && obj->known) {
+            if (!objects[otyp].oc_name_known)
+                ph_disco_src[otyp] = 1;
             discover_object(otyp, TRUE, FALSE);
-        if (otyp == OIL_LAMP)
+        }
+        if (otyp == OIL_LAMP) {
+            if (!objects[POT_OIL].oc_name_known)
+                ph_disco_src[POT_OIL] = 1;
             discover_object(POT_OIL, TRUE, FALSE);
+        }
 
         if (obj->oclass == ARMOR_CLASS) {
             if (is_shield(obj) && !uarms && !(uwep && bimanual(uwep))) {

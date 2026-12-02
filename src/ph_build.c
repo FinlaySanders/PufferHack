@@ -763,13 +763,24 @@ ph_build_run()
                 for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
                     if (!DEADMONSTER(mtmp) && mtmp->mtame)
                         mongone(mtmp);
-            if (!keep_inv)
+            if (!keep_inv) {
+                extern unsigned char ph_disco_src[NUM_OBJECTS];
+                int i;
+
                 for (obj = invent; obj; obj = nobj) {
                     nobj = obj->nobj;
                     if (obj->owornmask)
                         remove_worn_item(obj, FALSE);
                     useupall(obj);
                 }
+                /* the kit's own types go with it (u_init.c ini_inv discovers them); the role's and race's stay */
+                for (i = 1; i < NUM_OBJECTS; i++)
+                    if (ph_disco_src[i] == 1 && objects[i].oc_name_known) {
+                        objects[i].oc_name_known = 0;
+                        objects[i].oc_pre_discovered = 0;
+                        undiscover_object(i);
+                    }
+            }
         }
         for (line = copy; line && !err; line = next) {
             char *p;

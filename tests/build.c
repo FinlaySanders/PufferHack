@@ -507,5 +507,35 @@ main(int argc, char **argv)
     CHECK(rc == -1 && strstr(err, "cannot be worn"), "wand worn: %d %s", rc, err);
     ph_end(g);
     printf(fails ? "build: %d FAILED\n" : "build: ok\n", fails);
+    /* the kit's knowledge goes with the kit: a Wizard built without `keep` knows only the spec's named types, with it the
+       kit's too (u_init.c ini_inv discovers the kit's types; ph_build drops those with the kit, not the role's or race's) */
+    {
+        ph_config wc = cfg;
+        static char wdump[1 << 16];
+
+        wc.options_file = NULL;
+        wc.options = "name:Agent,role:Wizard,race:human,gender:male,align:neutral,nobones,!status_updates";
+        for (int keep = 0; keep < 2; keep++) {
+            ph_game *w = start(&wc);
+            int lines = 0, wrc;
+
+            if (!w) {
+                CHECK(0, "wizard start");
+                break;
+            }
+            wrc = ph_build(w, &obs, keep ? "keep\nitem let=x potion of water\n" : "item let=x potion of water\n", err, sizeof err);
+            CHECK(wrc == 0, "wizard build: %s", err);
+            int n = ph_hero_dump(w, wdump, sizeof wdump);
+            if (n >= (int) sizeof wdump)
+                n = sizeof wdump - 1;
+            wdump[n] = 0;
+            for (char *p = wdump; (p = strstr(p, "disco ")) != 0; p++)
+                if (p == wdump || p[-1] == '\n')
+                    lines++;
+            CHECK(keep ? lines >= 9 : lines == 1, "wizard %s: %d types known", keep ? "keep" : "clear", lines);
+            ph_end(w);
+        }
+    }
+
     return fails ? 1 : 0;
 }
