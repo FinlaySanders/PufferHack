@@ -83,6 +83,23 @@ STATIC_DCL char *FDECL(oclass_to_name, (CHAR_P, char *));
 /* disco[] — per-env object discovery list. Migrated to nle_ctx_t. */
 #define disco (nh_cur->g_o_init_c_disco)
 
+/* ph_build_dump: the discoveries list, the order the game keeps it in (each object class from its base), and every type
+   the hero has called something */
+int
+ph_dump_disco(char *buf, int cap, int n)
+{
+    int i, c;
+
+    for (c = 1; c < MAXOCLASSES; c++)
+        for (i = bases[c]; i < NUM_OBJECTS && objects[i].oc_class == c && disco[i]; i++)
+            n += snprintf(buf + (n < cap ? n : cap), n < cap ? cap - n : 0, "disco %d %s\n", disco[i],
+                          OBJ_NAME(objects[disco[i]]) ? OBJ_NAME(objects[disco[i]]) : "?");
+    for (i = 1; i < NUM_OBJECTS; i++)
+        if (objects[i].oc_uname)
+            n += snprintf(buf + (n < cap ? n : cap), n < cap ? cap - n : 0, "called %d %s\n", i, objects[i].oc_uname);
+    return n;
+}
+
 #ifdef USE_TILES
 STATIC_DCL void NDECL(shuffle_tiles);
 extern short glyph2tile[]; /* from tile.c */

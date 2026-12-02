@@ -533,10 +533,26 @@ bitem(char *rest)
     return 0;
 }
 
+/* an object's true fields after its inv or in line: what the game holds, whatever the hero knows of it */
+STATIC_OVL int
+bdump_obj(struct obj *o, char *buf, int cap, int n)
+{
+    return n + snprintf(buf + (n < cap ? n : cap), n < cap ? cap - n : 0,
+                        "obj otyp=%d quan=%ld buc=%d spe=%d recharged=%d eroded=%d eroded2=%d proof=%d greased=%d bknown=%d "
+                        "known=%d dknown=%d rknown=%d worn=%lx\n",
+                        o->otyp, o->quan, o->blessed ? 1 : o->cursed ? -1 : 0, o->spe, o->recharged, o->oeroded,
+                        o->oeroded2, o->oerodeproof, o->greased, o->bknown, o->known, o->dknown, o->rknown,
+                        (unsigned long) o->owornmask);
+}
+
 /* ph_hero_dump (pufferhack.h): what a start state holds that no observation shows, one line each: 'slots N' (free skill
    slots), 'skill NAME LEVEL' (0 restricted .. 6 grand master, the skills the role can train), 'spell NAME RETENTION',
    'inv C TEXT<tab>OTYP' (each carried object as the hero sees it, and the object type number it really is) and
-   'in C TEXT<tab>OTYP' (inside the container with letter C; a container inside another is followed by its own lines) */
+   'in C TEXT<tab>OTYP' (inside the container with letter C; a container inside another is followed by its own lines), each
+   followed by its 'obj' line of true fields; then the rest of the hero's truth for checking a tracker: turn, xl, exp,
+   nutrition, hunger, moreluck, protection, spellprot, hp, pw, gold, 'attr I base max cur', 'prop I intrinsic= extrinsic=
+   blocked= timeout=', 'event NAME V', 'achieve NAME', conduct, 'killed NAME' (uniques), 'pet NAME tame= name=', 'disco OTYP
+   NAME' (the discoveries list) and 'called OTYP TEXT' */
 static int
 bdump_in(struct obj *box, int let, char *buf, int cap, int n)
 {
@@ -544,11 +560,14 @@ bdump_in(struct obj *box, int let, char *buf, int cap, int n)
 
     for (o = box->cobj; o; o = o->nobj) {
         n += snprintf(buf + (n < cap ? n : cap), n < cap ? cap - n : 0, "in %c %s\t%d\n", let, doname(o), o->otyp);
+        n = bdump_obj(o, buf, cap, n);
         if (Has_contents(o))
             n = bdump_in(o, o->invlet ? o->invlet : '?', buf, cap, n);
     }
     return n;
 }
+
+extern int FDECL(ph_dump_disco, (char *, int, int));
 
 int
 ph_build_dump(buf, cap)
@@ -569,8 +588,45 @@ int cap;
     for (i = LOW_PM; i < NUMMONS; i++)
         if (mvitals[i].mvflags & G_GENOD)
             BD("genocided %s\n", mons[i].mname);
-    for (o = invent; o; o = o->nobj)
+    for (o = invent; o; o = o->nobj) {
         BD("inv %c %s\t%d\n", o->invlet, doname(o), o->otyp);
+        n = bdump_obj(o, buf, cap, n);
+    }
+    /* the rest of the hero's truth, for checking what a tracker made of a game (PufferHack-Data scoreboard.py) */
+    BD("turn %ld\nxl %d\nexp %ld\nnutrition %d\nhunger %d\nmoreluck %d\nprotection %d\nspellprot %d\n", moves, u.ulevel,
+       u.uexp, u.uhunger, u.uhs, u.moreluck, u.ublessed, u.uspellprot);
+    BD("hp %d %d\npw %d %d\ngold %ld\n", Upolyd ? u.mh : u.uhp, Upolyd ? u.mhmax : u.uhpmax, u.uen, u.uenmax, money_cnt(invent));
+    for (i = 0; i < A_MAX; i++)
+        BD("attr %d base %d max %d cur %d\n", i, ABASE(i), AMAX(i), ACURR(i));
+    for (i = 1; i <= LAST_PROP; i++)
+        if (u.uprops[i].intrinsic || u.uprops[i].extrinsic || u.uprops[i].blocked)
+            BD("prop %d intrinsic=%lx extrinsic=%lx blocked=%lx timeout=%ld\n", i, (unsigned long) u.uprops[i].intrinsic,
+               (unsigned long) u.uprops[i].extrinsic, (unsigned long) u.uprops[i].blocked,
+               (long) (u.uprops[i].intrinsic & TIMEOUT));
+#define EV(f) if (u.uevent.f) BD("event %s %d\n", #f, (int) u.uevent.f)
+    EV(minor_oracle); EV(major_oracle); EV(read_tribute); EV(qcalled); EV(qexpelled); EV(qcompleted); EV(uheard_tune);
+    EV(uopened_dbridge); EV(invoked); EV(gehennom_entered); EV(uhand_of_elbereth); EV(udemigod); EV(uvibrated);
+    EV(ascended);
+#undef EV
+#define AC(f) if (u.uachieve.f) BD("achieve %s\n", #f)
+    AC(amulet); AC(bell); AC(book); AC(menorah); AC(enter_gehennom); AC(ascended); AC(mines_luckstone); AC(finish_sokoban);
+    AC(killed_medusa);
+#undef AC
+    BD("conduct food %ld vegan %ld vegetarian %ld gnostic %ld weaphit %ld killer %ld literate %ld polypiles %ld polyselfs %ld "
+       "wishes %ld wisharti %ld\n", u.uconduct.food, u.uconduct.unvegan, u.uconduct.unvegetarian, u.uconduct.gnostic,
+       u.uconduct.weaphit, u.uconduct.killcount, u.uconduct.literate, u.uconduct.polypiles, u.uconduct.polyselfs,
+       u.uconduct.wishes, u.uconduct.wisharti);
+    for (i = LOW_PM; i < NUMMONS; i++)
+        if ((mons[i].geno & G_UNIQ) && mvitals[i].died)
+            BD("killed %s\n", mons[i].mname);
+    {
+        struct monst *m;
+
+        for (m = fmon; m; m = m->nmon)
+            if (!DEADMONSTER(m) && m->mtame)
+                BD("pet %s tame=%d name=%s\n", m->data->mname, m->mtame, has_mname(m) ? MNAME(m) : "");
+    }
+    n = ph_dump_disco(buf, cap, n);
 #undef BD
     for (o = invent; o; o = o->nobj)
         if (Has_contents(o))

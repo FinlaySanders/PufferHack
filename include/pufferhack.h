@@ -121,7 +121,9 @@ int ph_build(ph_game *game, ph_obs *obs, const char *spec, char *err, size_t err
 
 /* what a start state holds that no observation shows, as text lines: free skill slots, skill levels, spells with their
    retention, Luck, alignment record, prayer timeout, the god's anger, genocided species, the true type of each carried
-   object and what is inside each carried container (src/ph_build.c ph_build_dump). Returns the length it needs. */
+   object and what is inside each carried container with its true fields, and for checking a tracker the rest of the hero:
+   nutrition, timeouts, base attributes, progress flags, conduct, pets, discoveries (src/ph_build.c ph_build_dump).
+   Returns the length it needs. */
 int ph_hero_dump(ph_game *game, char *buf, int cap);
 
 void ph_set_seed(ph_game *game, unsigned long core, unsigned long disp, int reseed, unsigned long lgen);

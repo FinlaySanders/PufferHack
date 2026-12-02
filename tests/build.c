@@ -366,6 +366,9 @@ main(int argc, char **argv)
               && strstr(dump, "in B a blessed scroll of charging\t") && strstr(dump, "in S an uncursed ") && !strstr(dump, "levitation")
               && strstr(dump, "inv B a blessed bag of holding containing 3 items\t"),
               "bag contents\n%s", dump);
+        /* the true fields under each object, and the rest of the hero for checking a tracker */
+        CHECK(strstr(dump, "\nobj otyp=") && dump_int(dump, "nutrition") > 0 && dump_int(dump, "xl") == 14
+              && strstr(dump, "\nattr 0 base ") && strstr(dump, "\nturn "), "truth lines\n%s", dump);
         size_t wl = 0;
         void *wck = ph_ckpt_save(g, &wl);
         ph_end(g);
