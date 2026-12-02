@@ -189,6 +189,23 @@ main(int argc, char **argv)
     CHECK(has_item("bag of holding"), "a known type shows its name");
     ph_end(g);
 
+    /* exp within the level's range, conduct counters, partly eaten food, the proofing known only when named */
+    g = start(&cfg);
+    rc = ph_build(g, &obs, "xl 5\nexp 300\nconduct wishes 3\nconduct killer 7\nitem partly eaten food ration\nitem rustproof +1 long sword\nitem +0 dagger\n",
+                  err, sizeof err);
+    CHECK(rc == 0, "exp/conduct build: %s", err);
+    {
+        static char dump[1 << 16];
+        int rk = 0;
+
+        ph_hero_dump(g, dump, sizeof dump);
+        for (char *s = dump; (s = strstr(s, "rknown=1")) != 0; s++)
+            rk++;
+        CHECK(dump_int(dump, "exp") == 300 && strstr(dump, " wishes 3 ") && strstr(dump, " killer 7 "), "exp and conduct\n%s", dump);
+        CHECK(has_item("partly eaten food ration") && rk == 1, "partly eaten food, one item with its proofing known (%d)\n%s", rk, dump);
+    }
+    ph_end(g);
+
     /* the Astral Plane, which needs the Amulet */
     g = start(&cfg);
     rc = ph_build(g, &obs, "xl 20\nitem the Amulet of Yendor\nlevel astral\n", err, sizeof err);

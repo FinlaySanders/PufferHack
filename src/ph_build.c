@@ -15,7 +15,9 @@
  *                            polymorph_control regeneration energy_regeneration protection slow_digestion fast
  *                            free_action reflecting antimagic halluc_res jumping invis displaced
  *   luck N, align N (alignment record), prayer N (prayer timeout), anger N (the god's anger), protection N (divine
- *                            AC), nutrition N, turn N. luck is the hero's own: the +1 of a full moon and the -1 of a
+ *                            AC), nutrition N, turn N, exp N (experience points, kept within the level's range), conduct
+ *                            NAME N (u.uconduct counters: food unvegan unvegetarian gnostic weaphit killer literate
+ *                            polypiles polyselfs wishes wisharti). luck is the hero's own: the +1 of a full moon and the -1 of a
  *                            Friday the 13th on the day the game runs are added to it, as the game does at its start
  *   skill NAME LEVEL         restricted|unskilled|basic|skilled|expert|master|grand master (NAME as #enhance shows it),
  *                            or +N: N advances above the role's starting level. Each step up uses skill slots as #enhance
@@ -41,7 +43,8 @@
  *                            met_nemesis killed_nemesis touched_artifact offered_artifact got_thanks leader_is_dead
  *                            not_ready pissed_off)
  *   item [FLAG ...] TEXT     TEXT as for a wish (blessed +2 gray dragon scale mail, 3 uncursed potions of healing,
- *                            the Excalibur, the Amulet of Yendor). FLAGs: worn wield swap twoweap quiver lring rring
+ *                            the Excalibur, the Amulet of Yendor; "partly eaten" before a food's name: half its
+ *                            nutrition eaten). FLAGs: worn wield swap twoweap quiver lring rring
  *                            unid (type not discovered) nobuc (BUC not known) noench (enchantment/charges not known)
  *                            let=C (inventory letter), in=C (inside the container with letter C, which comes first
  *                            in the spec; a container made with in= and let= keeps that letter for the items inside
@@ -204,6 +207,16 @@ bstr(const char *w, int *v)
         *v = n <= 18 ? (int) n : STR19(n);
         return 1;
     }
+    return 0;
+}
+
+static int
+bconduct(const char *f, long n)
+{
+#define F(x) if (!strcmp(f, #x)) { u.uconduct.x = n; return 1; }
+    F(food) F(unvegan) F(unvegetarian) F(gnostic) F(weaphit) F(literate) F(polypiles) F(polyselfs) F(wishes) F(wisharti)
+#undef F
+    if (!strcmp(f, "killer")) { u.uconduct.killcount = n; return 1; }
     return 0;
 }
 
@@ -420,7 +433,7 @@ bblows(struct obj *obj)
 
 /* item flags: the wear masks they ask for */
 enum { BW_WORN = 1, BW_WIELD = 2, BW_SWAP = 4, BW_QUIVER = 8, BW_LRING = 16, BW_RRING = 32, BW_TWOWEAP = 64,
-       BW_UNID = 128, BW_NOBUC = 256, BW_NOENCH = 512 };
+       BW_UNID = 128, BW_NOBUC = 256, BW_NOENCH = 512, BW_EATEN = 1024 };
 
 static int
 bitem(char *rest)
@@ -461,8 +474,20 @@ bitem(char *rest)
         p = e;
     }
     Strcpy(text, p);
+    {
+        char *pe = strstri(text, "partly eaten ");
+
+        if (pe) /* the wish parser does not know the words: the object, then half its nutrition eaten */
+            memmove(pe, pe + 13, strlen(pe + 13) + 1), fl |= BW_EATEN;
+    }
     if (!(otmp = bwish(text)))
         return BERR("item %s: the wish parser made nothing", p);
+    if ((fl & BW_EATEN) && otmp->oclass == FOOD_CLASS && otmp->otyp != TIN) {
+        int full = otmp->otyp == CORPSE ? mons[otmp->corpsenm].cnutrit : objects[otmp->otyp].oc_nutrition;
+
+        otmp->oeaten = full / 2 > 0 ? full / 2 : 1;
+        otmp->owt = weight(otmp);
+    }
     if (Is_container(otmp) && Has_contents(otmp)) {
         delete_contents(otmp); /* a wished-for box or bag comes with random contents; the spec says what is inside */
         otmp->owt = weight(otmp);
@@ -470,7 +495,7 @@ bitem(char *rest)
     otmp->dknown = 1;
     otmp->bknown = !(fl & BW_NOBUC);
     otmp->known = !(fl & BW_NOENCH);
-    otmp->rknown = 1;
+    otmp->rknown = strstri(text, "proof ") != 0 || strstri(text, "fixed ") != 0; /* the hero knows the proofing it names */
     if (!(fl & BW_UNID))
         discover_object(otmp->otyp, TRUE, FALSE);
     if (in) {
@@ -757,6 +782,22 @@ ph_build_run()
                 else if (pass == 1)
                     while (u.ulevel < n)
                         pluslvl(FALSE);
+            } else if (!strcmp(w, "exp")) {
+                /* experience points, within the current level's range (xl comes first) */
+                if (!bint(bnext(&p), &n) || n < 0)
+                    err = BERR("exp N");
+                else if (pass == 3) {
+                    long lo = u.ulevel > 1 ? newuexp(u.ulevel - 1) : 0, hi = newuexp(u.ulevel) - 1;
+
+                    u.uexp = n < lo ? lo : n > hi ? hi : n;
+                }
+            } else if (!strcmp(w, "conduct")) {
+                char *f = bnext(&p);
+
+                if (!f || !bint(bnext(&p), &n) || n < 0)
+                    err = BERR("conduct NAME N");
+                else if (pass == 3 && !bconduct(f, n))
+                    err = BERR("conduct %s: unknown (food unvegan unvegetarian gnostic weaphit killer literate polypiles polyselfs wishes wisharti)", f);
             } else if (!strcmp(w, "hp") || !strcmp(w, "pw")) {
                 int hp = (w[0] == 'h');
                 if (!bint(bnext(&p), &n) || n < (hp ? 1 : 0))
@@ -1010,10 +1051,15 @@ ph_build_run()
                             where = (char *) bdungeons[i].name;
                     for (d = 0; d < MAXDUNGEON && dungeons[d].dname[0] && strcmpi(dungeons[d].dname, where); d++)
                         ;
-                    if (d == MAXDUNGEON || !dungeons[d].dname[0] || !bint(dv, &n) || n < dungeons[d].depth_start
-                        || n >= dungeons[d].depth_start + dungeons[d].num_dunlevs)
+                    if (d == MAXDUNGEON || !dungeons[d].dname[0] || !bint(dv, &n))
                         err = BERR("level %s depth %s: not in that dungeon", where, dv ? dv : "");
                     else {
+                        /* a depth this game's dungeon does not reach: its nearest level (where a branch starts differs
+                           from game to game) */
+                        if (n < dungeons[d].depth_start)
+                            n = dungeons[d].depth_start;
+                        if (n >= dungeons[d].depth_start + dungeons[d].num_dunlevs)
+                            n = dungeons[d].depth_start + dungeons[d].num_dunlevs - 1;
                         target.dnum = d, target.dlevel = (xchar) (n - dungeons[d].depth_start + 1);
                         a = bnext(&p), v = bnext(&p);
                     }
