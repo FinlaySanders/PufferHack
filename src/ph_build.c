@@ -591,7 +591,7 @@ bdump_obj(struct obj *o, char *buf, int cap, int n)
    'inv C TEXT<tab>OTYP' (each carried object as the hero sees it, and the object type number it really is) and
    'in C TEXT<tab>OTYP' (inside the container with letter C; a container inside another is followed by its own lines), each
    followed by its 'obj' line of true fields; then the rest of the hero's truth for checking a tracker: 'hero ROLE RACE
-   GENDER ALIGN0 ALIGN', turn, xl, exp, moon, friday13,
+   GENDER ALIGN0 ALIGN', turn, xl, exp, moon, friday13, enc, speed,
    nutrition, hunger, moreluck, protection, spellprot, hp, pw, gold, 'attr I base max cur', 'prop I intrinsic= extrinsic=
    blocked= timeout=', 'event NAME V', 'achieve NAME', conduct, 'killed NAME' (uniques), 'pet NAME tame= name=', 'disco OTYP
    NAME' (the discoveries list) and 'called OTYP TEXT' */
@@ -640,6 +640,7 @@ int cap;
     BD("turn %ld\nxl %d\nexp %ld\nnutrition %d\nhunger %d\nmoreluck %d\nprotection %d\nspellprot %d\n", moves, u.ulevel,
        u.uexp, u.uhunger, u.uhs, u.moreluck, u.ublessed, u.uspellprot);
     BD("moon %d\nfriday13 %d\n", flags.moonphase, flags.friday13); /* the day's base Luck: +1 full moon, -1 Friday the 13th */
+    BD("enc %d\nspeed %d\n", near_capacity(), youmonst.data->mmove); /* encumbrance 0..5; the form's base speed */
     BD("hp %d %d\npw %d %d\ngold %ld\n", Upolyd ? u.mh : u.uhp, Upolyd ? u.mhmax : u.uhpmax, u.uen, u.uenmax, money_cnt(invent));
     for (i = 0; i < A_MAX; i++)
         BD("attr %d base %d max %d cur %d\n", i, ABASE(i), AMAX(i), ACURR(i));
