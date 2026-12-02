@@ -175,6 +175,20 @@ main(int argc, char **argv)
     ph_ckpt_free(ck);
     ph_end(g);
 
+    /* know: types by name, a bag among them (the wish parser's bag comes with contents) and the imitation Amulet; a
+       carried bag of holding then shows its name although the item itself is unidentified */
+    g = start(&cfg);
+    {
+        char spec[4096] = "skipbad\n";
+        for (int i = 0; i < 40; i++)
+            strcat(spec, "know bag of holding\nknow wand of digging\n");
+        strcat(spec, "know cheap plastic imitation of the Amulet of Yendor\nknow ring of free action\nitem unid bag of holding\n");
+        rc = ph_build(g, &obs, spec, err, sizeof err);
+    }
+    CHECK(rc == 0 && !err[0], "know build: %d %s", rc, err);
+    CHECK(has_item("bag of holding"), "a known type shows its name");
+    ph_end(g);
+
     /* the Astral Plane, which needs the Amulet */
     g = start(&cfg);
     rc = ph_build(g, &obs, "xl 20\nitem the Amulet of Yendor\nlevel astral\n", err, sizeof err);

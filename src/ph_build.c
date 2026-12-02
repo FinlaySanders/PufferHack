@@ -280,6 +280,39 @@ bskill_level(const char *w)
     return -1;
 }
 
+/* the object type TEXT names: an object's name, or a class word and its name ("wand of digging"); 0 when none or several do */
+static int
+know_type(const char *text)
+{
+    static const struct {
+        char cls;
+        const char *pre;
+    } pres[] = { { WAND_CLASS, "wand of " }, { RING_CLASS, "ring of " }, { POTION_CLASS, "potion of " },
+                 { SCROLL_CLASS, "scroll of " }, { SPBOOK_CLASS, "spellbook of " } };
+    int i, k, found = 0;
+
+    for (i = 1; i < NUM_OBJECTS; i++) {
+        const char *nm = OBJ_NAME(objects[i]);
+
+        if (!nm)
+            continue;
+        if (!strcmpi(text, nm)) {
+            if (found)
+                return 0;
+            found = i;
+            continue;
+        }
+        for (k = 0; k < SIZE(pres); k++)
+            if (objects[i].oc_class == pres[k].cls && !strncmpi(text, pres[k].pre, strlen(pres[k].pre))
+                && !strcmpi(text + strlen(pres[k].pre), nm)) {
+                if (found)
+                    return 0;
+                found = i;
+            }
+    }
+    return found;
+}
+
 /* the wish parser picks at random among the objects whose name or appearance matches ("Amulet of Yendor" is also the
    imitation's appearance): when TEXT names an object type, parse again until it makes that type */
 static struct obj *
@@ -803,13 +836,18 @@ ph_build_run()
                 if (pass == 2) {
                     char text[BUFSZ];
                     struct obj *o;
+                    int t = know_type(p);
 
+                    /* by name, making nothing; else what the wish parser makes, freed with what it holds (a wished bag
+                       comes with random contents) */
                     Strcpy(text, p);
-                    if (!(o = bwish(text)))
+                    if (t)
+                        discover_object(t, TRUE, FALSE);
+                    else if (!(o = bwish(text)))
                         err = BERR("know %s: the wish parser made nothing", p);
                     else {
                         discover_object(o->otyp, TRUE, FALSE);
-                        dealloc_obj(o);
+                        obfree(o, (struct obj *) 0);
                     }
                 }
             } else if (!strcmp(w, "event") || !strcmp(w, "quest")) {
