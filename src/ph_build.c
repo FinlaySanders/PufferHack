@@ -11,6 +11,8 @@
  *   hp CUR [MAX], pw CUR [MAX]
  *   attr St|Dx|Co|In|Wi|Ch V  (St: 3..18, 18/xx, 18/**, 19..25)
  *   intrinsic NAME           fire_res cold_res sleep_res disint_res shock_res poison_res acid_res stone_res drain_res
+ *   status NAME N           a timed condition with N turns left: blinded confusion stunned halluc vomiting deaf foodpois
+ *                            ill slimed stoned wounded_legs levitation see_invis fast invis strangled glib sleepy fumbling
  *                            sick_res see_invis telepat warning searching infravision stealth teleport teleport_control
  *                            polymorph_control regeneration energy_regeneration protection slow_digestion fast
  *                            free_action reflecting antimagic halluc_res jumping invis displaced aggravate_monster
@@ -70,6 +72,37 @@
 
 #define KEEN 20000 /* spell.c */
 #define BERR(...) (snprintf(current_nle_ctx->build_err, sizeof current_nle_ctx->build_err, __VA_ARGS__), -1)
+
+/* status NAME N: a timed condition with N turns left, set as the game sets it (make_blinded and company keep the display
+   and the flags right); the generic ones take the timeout on the property */
+static const struct { const char *name; int prop, kind; } bstatus[] = {
+    { "blinded", BLINDED, 1 }, { "confusion", CONFUSION, 2 }, { "stunned", STUNNED, 3 }, { "halluc", HALLUC, 4 },
+    { "vomiting", VOMITING, 5 }, { "deaf", DEAF, 6 }, { "foodpois", SICK, 7 }, { "ill", SICK, 8 }, { "slimed", SLIMED, 9 },
+    { "stoned", STONED, 10 }, { "wounded_legs", WOUNDED_LEGS, 11 }, { "levitation", LEVITATION, 12 },
+    { "see_invis", SEE_INVIS, 13 }, { "fast", FAST, 0 }, { "invis", INVIS, 0 }, { "strangled", STRANGLED, 0 },
+    { "glib", GLIB, 0 }, { "sleepy", SLEEPY, 0 }, { "fumbling", FUMBLING, 0 },
+};
+
+static void
+bstatus_set(int i, long n)
+{
+    switch (bstatus[i].kind) {
+    case 1: make_blinded(n, FALSE); break;
+    case 2: make_confused(n, FALSE); break;
+    case 3: make_stunned(n, FALSE); break;
+    case 4: (void) make_hallucinated(n, FALSE, 0L); break;
+    case 5: make_vomiting(n, FALSE); break;
+    case 6: make_deaf(n, FALSE); break;
+    case 7: make_sick(n, "tainted meat", FALSE, SICK_VOMITABLE); break;
+    case 8: make_sick(n, "illness", FALSE, SICK_NONVOMITABLE); break;
+    case 9: make_slimed(n, (char *) 0); break;
+    case 10: make_stoned(n, (char *) 0, KILLED_BY_AN, "cockatrice"); break;
+    case 11: set_wounded_legs(RIGHT_SIDE, n); break;
+    case 12: incr_itimeout(&HLevitation, n); float_up(); break;
+    case 13: incr_itimeout(&HSee_invisible, n); set_mimic_blocking(); see_monsters(); break;
+    default: set_itimeout(&u.uprops[bstatus[i].prop].intrinsic, n); break;
+    }
+}
 
 static const struct { const char *name; int prop; } bprops[] = {
     { "fire_res", FIRE_RES }, { "cold_res", COLD_RES }, { "sleep_res", SLEEP_RES }, { "disint_res", DISINT_RES },
@@ -866,6 +899,18 @@ ph_build_run()
                     err = BERR("intrinsic %s: unknown", v ? v : "");
                 else if (pass == 1)
                     u.uprops[bprops[i].prop].intrinsic |= FROMOUTSIDE;
+            } else if (!strcmp(w, "status")) {
+                char *v = bnext(&p);
+                int i;
+
+                for (i = 0; i < SIZE(bstatus) && v && strcmp(v, bstatus[i].name); i++)
+                    ;
+                if (!v || i == SIZE(bstatus))
+                    err = BERR("status %s: unknown", v ? v : "");
+                else if (!bint(bnext(&p), &n) || n < 1)
+                    err = BERR("status %s: turns left, 1 or more", v);
+                else if (pass == 3) /* after the items: a blindfold's or a ring's effect is theirs */
+                    bstatus_set(i, (long) n);
             } else if (!strcmp(w, "luck") || !strcmp(w, "align") || !strcmp(w, "prayer") || !strcmp(w, "anger")
                        || !strcmp(w, "protection") || !strcmp(w, "nutrition") || !strcmp(w, "turn")) {
                 if (!bint(bnext(&p), &n))

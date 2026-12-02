@@ -537,5 +537,24 @@ main(int argc, char **argv)
         }
     }
 
+    /* status: timed conditions with the turns left (the dump's prop lines carry the timeout) */
+    {
+        ph_game *w = start(&cfg);
+        static char sdump[1 << 16];
+
+        if (w) {
+            int wrc = ph_build(w, &obs, "status blinded 20\nstatus confusion 5\nstatus foodpois 12\n", err, sizeof err);
+            CHECK(wrc == 0, "status build: %s", err);
+            int n = ph_hero_dump(w, sdump, sizeof sdump);
+            if (n >= (int) sizeof sdump)
+                n = sizeof sdump - 1;
+            sdump[n] = 0;
+            CHECK(strstr(sdump, "prop 15 ") && strstr(strstr(sdump, "prop 15 "), "timeout=20") != 0, "blinded 20: %.60s", strstr(sdump, "prop 15 ") ? strstr(sdump, "prop 15 ") : "-");
+            CHECK(strstr(sdump, "prop 14 ") && strstr(strstr(sdump, "prop 14 "), "timeout=5") != 0, "confusion 5");
+            CHECK(strstr(sdump, "prop 17 ") && strstr(strstr(sdump, "prop 17 "), "timeout=12") != 0, "foodpois 12");
+            ph_end(w);
+        }
+    }
+
     return fails ? 1 : 0;
 }
