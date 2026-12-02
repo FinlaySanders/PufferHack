@@ -435,6 +435,19 @@ bblows(struct obj *obj)
 enum { BW_WORN = 1, BW_WIELD = 2, BW_SWAP = 4, BW_QUIVER = 8, BW_LRING = 16, BW_RRING = 32, BW_TWOWEAP = 64,
        BW_UNID = 128, BW_NOBUC = 256, BW_NOENCH = 512, BW_EATEN = 1024 };
 
+/* an enchantment (+N, -N) or charges ((N:M)) in an item's text */
+static int
+btext_shows_known(const char *text)
+{
+    const char *p;
+
+    for (p = text; *p; p++)
+        if (((*p == '+' || *p == '-') && p[1] >= '0' && p[1] <= '9' && (p == text || p[-1] == ' '))
+            || (*p == '(' && p[1] >= '0' && p[1] <= '9'))
+            return 1;
+    return 0;
+}
+
 static int
 bitem(char *rest)
 {
@@ -494,9 +507,12 @@ bitem(char *rest)
     }
     otmp->dknown = 1;
     otmp->bknown = !(fl & BW_NOBUC);
-    otmp->known = !(fl & BW_NOENCH);
+    /* the hero knows the enchantment, charges or contents when the text shows them (+N, (N:M), a tin's "of"); objects
+       whose type has no such field count as known, as mksobj makes them */
+    otmp->known = !objects[otmp->otyp].oc_uses_known
+                  || (!(fl & BW_NOENCH) && (btext_shows_known(text) || (otmp->otyp == TIN && strstri(text, " of "))));
     otmp->rknown = strstri(text, "proof ") != 0 || strstri(text, "fixed ") != 0; /* the hero knows the proofing it names */
-    if (!(fl & BW_UNID))
+    if (!(fl & BW_UNID) && OBJ_DESCR(objects[otmp->otyp])) /* a type with no appearance is never "discovered" */
         discover_object(otmp->otyp, TRUE, FALSE);
     if (in) {
         struct obj *box = bcontainer(invent, in, 1), *up;
