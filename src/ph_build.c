@@ -580,10 +580,10 @@ bdump_obj(struct obj *o, char *buf, int cap, int n)
 {
     return n + snprintf(buf + (n < cap ? n : cap), n < cap ? cap - n : 0,
                         "obj otyp=%d quan=%ld buc=%d spe=%d recharged=%d eroded=%d eroded2=%d proof=%d greased=%d bknown=%d "
-                        "known=%d dknown=%d rknown=%d worn=%lx\n",
+                        "known=%d dknown=%d rknown=%d worn=%lx owt=%u\n",
                         o->otyp, o->quan, o->blessed ? 1 : o->cursed ? -1 : 0, o->spe, o->recharged, o->oeroded,
                         o->oeroded2, o->oerodeproof, o->greased, o->bknown, o->known, o->dknown, o->rknown,
-                        (unsigned long) o->owornmask);
+                        (unsigned long) o->owornmask, o->owt);
 }
 
 /* ph_hero_dump (pufferhack.h): what a start state holds that no observation shows, one line each: 'slots N' (free skill
