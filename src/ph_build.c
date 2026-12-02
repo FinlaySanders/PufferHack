@@ -13,7 +13,7 @@
  *   intrinsic NAME           fire_res cold_res sleep_res disint_res shock_res poison_res acid_res stone_res drain_res
  *                            sick_res see_invis telepat warning searching infravision stealth teleport teleport_control
  *                            polymorph_control regeneration energy_regeneration protection slow_digestion fast
- *                            free_action reflecting antimagic halluc_res jumping invis displaced
+ *                            free_action reflecting antimagic halluc_res jumping invis displaced aggravate_monster
  *   luck N, align N (alignment record), prayer N (prayer timeout), anger N (the god's anger), protection N (divine
  *                            AC), nutrition N, turn N, exp N (experience points, kept within the level's range), conduct
  *                            NAME N (u.uconduct counters: food unvegan unvegetarian gnostic weaphit killer literate
@@ -80,7 +80,7 @@ static const struct { const char *name; int prop; } bprops[] = {
     { "regeneration", REGENERATION }, { "energy_regeneration", ENERGY_REGENERATION }, { "protection", PROTECTION },
     { "slow_digestion", SLOW_DIGESTION }, { "fast", FAST }, { "free_action", FREE_ACTION }, { "reflecting", REFLECTING },
     { "antimagic", ANTIMAGIC }, { "halluc_res", HALLUC_RES }, { "jumping", JUMPING }, { "invis", INVIS },
-    { "displaced", DISPLACED },
+    { "displaced", DISPLACED }, { "aggravate_monster", AGGRAVATE_MONSTER },
 };
 
 /* kitkeep: splitmix64 draws in [0,1) */
