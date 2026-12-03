@@ -53,6 +53,8 @@
  *                            nutrition eaten, or the FLAG left=N: N nutrition left on it, the weight to match).
  *                            FLAGs: worn wield swap twoweap quiver lring rring
  *                            unid (type not discovered) nobuc (BUC not known) noench (enchantment/charges not known)
+ *                            rknown (proofing known though none is named: a kit or identified item) known (enchantment,
+ *                            charges or contents known though the text shows none: an identified item)
  *                            let=C (inventory letter), in=C (inside the container with letter C, which comes first
  *                            in the spec; a container made with in= and let= keeps that letter for the items inside
  *                            it). Worn items go on in spec order.
@@ -503,7 +505,7 @@ bblows(struct obj *obj)
 
 /* item flags: the wear masks they ask for */
 enum { BW_WORN = 1, BW_WIELD = 2, BW_SWAP = 4, BW_QUIVER = 8, BW_LRING = 16, BW_RRING = 32, BW_TWOWEAP = 64,
-       BW_UNID = 128, BW_NOBUC = 256, BW_NOENCH = 512, BW_EATEN = 1024 };
+       BW_UNID = 128, BW_NOBUC = 256, BW_NOENCH = 512, BW_EATEN = 1024, BW_RKNOWN = 2048, BW_KNOWN = 4096 };
 
 /* an enchantment (+N, -N) or charges ((N:M)) in an item's text */
 static int
@@ -547,6 +549,8 @@ bitem(char *rest)
         else if (IS("unid")) fl |= BW_UNID;
         else if (IS("nobuc")) fl |= BW_NOBUC;
         else if (IS("noench")) fl |= BW_NOENCH;
+        else if (IS("rknown")) fl |= BW_RKNOWN;
+        else if (IS("known")) fl |= BW_KNOWN;
         else if (len == 5 && !strncmp(q, "let=", 4) && letter(q[4])) let = q[4];
         else if (len == 4 && !strncmp(q, "in=", 3) && letter(q[3])) in = q[3];
         else if (len > 5 && !strncmp(q, "left=", 5) && digit(q[5])) left = atoi(q + 5), fl |= BW_EATEN;
@@ -586,9 +590,10 @@ bitem(char *rest)
     otmp->bknown = !(fl & BW_NOBUC);
     /* the hero knows the enchantment, charges or contents when the text shows them (+N, (N:M), a tin's "of"); objects
        whose type has no such field count as known, as mksobj makes them */
-    otmp->known = !objects[otmp->otyp].oc_uses_known
+    otmp->known = !objects[otmp->otyp].oc_uses_known || (fl & BW_KNOWN) != 0
                   || (!(fl & BW_NOENCH) && (btext_shows_known(text) || (otmp->otyp == TIN && strstri(text, " of "))));
-    otmp->rknown = strstri(text, "proof ") != 0 || strstri(text, "fixed ") != 0; /* the hero knows the proofing it names */
+    /* the hero knows the proofing it names, or that of a kit or identified item (u_init.c, fully_identify_obj) */
+    otmp->rknown = (fl & BW_RKNOWN) != 0 || strstri(text, "proof ") != 0 || strstri(text, "fixed ") != 0;
     if (!(fl & BW_UNID) && OBJ_DESCR(objects[otmp->otyp])) /* a type with no appearance is never "discovered" */
         discover_object(otmp->otyp, TRUE, FALSE);
     if (in) {
@@ -598,7 +603,7 @@ bitem(char *rest)
         for (up = box; up; up = up->where == OBJ_CONTAINED ? up->ocontainer : 0)
             holding |= up->otyp == BAG_OF_HOLDING;
         if (!box || !Is_container(box) || box->otyp == BAG_OF_TRICKS || (holding && bblows(otmp))
-            || (fl & ~(BW_UNID | BW_NOBUC | BW_NOENCH | BW_EATEN))) {
+            || (fl & ~(BW_UNID | BW_NOBUC | BW_NOENCH | BW_EATEN | BW_RKNOWN | BW_KNOWN))) {
             obfree(otmp, (struct obj *) 0);
             return BERR("item in=%c %s: no such container, or it cannot hold that", in, p);
         }

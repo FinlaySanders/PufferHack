@@ -192,7 +192,8 @@ main(int argc, char **argv)
     /* exp within the level's range, conduct counters, partly eaten food, the proofing known only when named */
     g = start(&cfg);
     rc = ph_build(g, &obs, "xl 5\nexp 300\nconduct wishes 3\nconduct killer 7\nitem partly eaten food ration\nitem rustproof +1 long sword\nitem +0 dagger\n"
-                  "item left=134 partly eaten lichen corpse\nitem let=s sack\nitem in=s left=40 partly eaten apple\n",
+                  "item left=134 partly eaten lichen corpse\nitem let=s sack\nitem in=s left=40 partly eaten apple\n"
+                  "item rknown +0 scalpel\nitem known 3 uncursed eggs\n",
                   err, sizeof err);
     CHECK(rc == 0, "exp/conduct build: %s", err);
     {
@@ -204,7 +205,9 @@ main(int argc, char **argv)
         for (s = dump; (s = strstr(s, "rknown=1")) != 0; s++)
             rk++;
         CHECK(dump_int(dump, "exp") == 300 && strstr(dump, " wishes 3 ") && strstr(dump, " killer 7 "), "exp and conduct\n%s", dump);
-        CHECK(has_item("partly eaten food ration") && rk == 1, "partly eaten food, one item with its proofing known (%d)\n%s", rk, dump);
+        CHECK(has_item("partly eaten food ration") && rk == 2, "partly eaten food, two items with their proofing known: named, flagged (%d)\n%s", rk, dump);
+        s = strstr(dump, "eggs");
+        CHECK(s && strstr(s, "known=1") && strstr(s, "known=1") < strstr(s, "dknown="), "known: identified eggs\n%s", dump);
         s = strstr(dump, "partly eaten lichen corpse");
         s = s ? strstr(s, "owt=") : 0;
         CHECK(s && atoi(s + 4) == 13, "left=134 of a lichen corpse's 200: weight 13 of 20 (%s)", s ? s : "no item");
