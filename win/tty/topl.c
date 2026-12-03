@@ -15,6 +15,7 @@
 
 #include "tcap.h"
 #include "wintty.h"
+#include "nle.h"
 
 #ifndef C /* this matches src/cmd.c */
 #define C(c) (0x1f & (c))
@@ -24,6 +25,12 @@ STATIC_DCL void FDECL(redotoplin, (const char *));
 STATIC_DCL void FDECL(topl_putsym, (CHAR_P));
 STATIC_DCL void FDECL(removetopl, (int));
 STATIC_DCL void FDECL(msghistory_snapshot, (BOOLEAN_P));
+STATIC_DCL void FDECL(stopped_add, (const char *));
+
+/* settings.show_stopped: an ESC at --More-- stops the top line until the next key is read. The messages it stops are
+   grouped here as the top line groups them, and each group goes to the recording as a player who answered every --More--
+   would have seen it (tty_show_stopped). The game and the terminal the observations read are as without it */
+#define stopped (current_nle_ctx->topl_stopped)
 STATIC_DCL void FDECL(free_msghistory_snapshot, (BOOLEAN_P));
 
 int
@@ -227,6 +234,7 @@ more()
         return;
     if (iflags.debug_fuzzer)
         return;
+    topl_show_stopped();
 
     if (ttyDisplay->toplin) {
         tty_curs(BASE_WINDOW, cw->curx + 1, cw->cury);
@@ -258,6 +266,51 @@ more()
     ttyDisplay->inmore = 0;
 }
 
+STATIC_OVL void
+stopped_add(bp)
+const char *bp;
+{
+    int n = (int) strlen(stopped), n0 = (int) strlen(bp);
+
+    if (n && n + n0 + 3 < CO - 8 && strncmp(bp, "You die", 7)) { /* as update_topl joins */
+        stopped[n] = stopped[n + 1] = ' ';
+        Strcpy(stopped + n + 2, bp);
+        return;
+    }
+    topl_show_stopped();
+    (void) strncpy(stopped, bp, sizeof stopped - 1);
+    stopped[sizeof stopped - 1] = 0;
+    if (n0 >= CO) /* more than a line: its --More-- comes at once */
+        topl_show_stopped();
+}
+
+/* the stopped top line not yet shown goes to the recording. Called before anything else draws on the top line or reads a
+   key */
+void
+topl_show_stopped()
+{
+    char *tl, *otl;
+    int n0;
+
+    if (!*stopped)
+        return;
+    for (tl = stopped, n0 = (int) strlen(tl); n0 >= CO; ) { /* as update_topl wraps */
+        otl = tl;
+        for (tl += CO - 1; tl != otl; --tl)
+            if (*tl == ' ')
+                break;
+        if (tl == otl) {
+            tl = index(otl, ' ');
+            if (!tl)
+                break;
+        }
+        *tl++ = '\n';
+        n0 = (int) strlen(tl);
+    }
+    tty_show_stopped(stopped);
+    *stopped = 0;
+}
+
 void
 update_topl(bp)
 register const char *bp;
@@ -282,6 +335,8 @@ register const char *bp;
         cw->curx += 2;
         if (!(cw->wflags & WIN_STOP))
             addtopl(bp);
+        else if (showing_stopped())
+            stopped_add(bp);
         return;
     } else if (!(cw->wflags & WIN_STOP)) {
         if (ttyDisplay->toplin == 1) {
@@ -290,6 +345,12 @@ register const char *bp;
             docorner(1, cw->cury + 1); /* reset cury = 0 if redraw screen */
             cw->curx = cw->cury = 0;   /* from home--cls() & docorner(1,n) */
         }
+    }
+    if ((cw->wflags & WIN_STOP) && showing_stopped()) { /* stopped before, or by that more() */
+        if (notdied)
+            stopped_add(bp);
+        else
+            topl_show_stopped();
     }
     remember_topl();
     /* strncpy(toplines, bp, TBUFSZ), toplines[TBUFSZ - 1] = 0, zeroing only up to topl_ext */
@@ -426,6 +487,7 @@ char def;
     yn_number = 0L;
     if (ttyDisplay->toplin == 1 && !(cw->wflags & WIN_STOP))
         more();
+    topl_show_stopped();
     cw->wflags &= ~WIN_STOP;
     ttyDisplay->toplin = 3; /* special prompt state */
     ttyDisplay->inread++;

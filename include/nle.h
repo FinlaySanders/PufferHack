@@ -34,6 +34,7 @@ extern NH_THREAD_LOCAL nle_ctx_t *current_nle_ctx; /* defined in nle.c;
  * old process global just work; the ctx pointer is anchored at every API
  * entry before any settings access. */
 #define settings (current_nle_ctx->settings)
+#define showing_stopped() (current_nle_ctx->has_ttyrec == 2) /* win/tty/topl.c */
 #define configfile (current_nle_ctx->configfile) /* files.c, options.c: per game */
 #define wiz_error_flag (current_nle_ctx->wiz_error_flag) /* unixmain.c: per game */
 

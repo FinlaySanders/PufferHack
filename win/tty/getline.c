@@ -59,6 +59,7 @@ getlin_hook_proc hook;
 
     if (ttyDisplay->toplin == 1 && !(cw->wflags & WIN_STOP))
         more();
+    topl_show_stopped();
     cw->wflags &= ~WIN_STOP;
     ttyDisplay->toplin = 3; /* Special prompt state */
     ttyDisplay->inread++;

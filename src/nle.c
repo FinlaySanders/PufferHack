@@ -433,6 +433,26 @@ write_ttyrec_header(int length, unsigned char channel)
     return TRUE;
 }
 
+int nle_fflush(FILE *stream);
+
+/* settings.show_stopped (win/tty/wintty.c tty_show_stopped): what the tty port draws between steps 0 and 2 goes to the
+   recording alone, never to the terminal the tty observations read. 0: the output so far goes out as ever. 1: what was
+   drawn is one record, and a channel 3 record follows it, where a player would have dismissed the --More--. 2: what was
+   drawn since is one record */
+void
+nle_rec_only(int step)
+{
+    nle_ctx_t *nle = current_nle_ctx;
+    char key = ' ';
+
+    nle_fflush(stdout);
+    nle->rec_only = step < 2;
+    if (step == 1) {
+        write_ttyrec_header(1, 3);
+        write_ttyrec_data(&key, 1);
+    }
+}
+
 /* win/tty only calls fflush(stdout). */
 int
 nle_fflush(FILE *stream)
@@ -456,7 +476,7 @@ nle_fflush(FILE *stream)
     }
 
     nle_obs *obs = nle->observation;
-    if (obs->tty_chars || obs->tty_colors || obs->tty_cursor) {
+    if (!nle->rec_only && (obs->tty_chars || obs->tty_colors || obs->tty_cursor)) {
         if (!nle->vterminal) { /* tty obs bound mid-game: stock's terminal, opened at init, drew its blank screen into no buffer */
             nle_obs none;
 
@@ -669,6 +689,8 @@ nle_settings_copy(nle_settings *d, const nle_settings *s)
                        && offsetof(nle_settings, vardir_owned) > offsetof(nle_settings, true_glyphs)
                        && offsetof(nle_settings, true_glyphs) > offsetof(nle_settings, skip_gamelogs)
                        && offsetof(nle_settings, skip_gamelogs) > offsetof(nle_settings, time_seed_is_set)
+                       && offsetof(nle_settings, time_seed) > offsetof(nle_settings, show_stopped)
+                       && offsetof(nle_settings, show_stopped) > offsetof(nle_settings, fix_moon_phase)
                        && offsetof(nle_settings, initial_seeds) + sizeof(nle_seeds_init_t) <= offsetof(nle_settings, fix_moon_phase),
                    "nle_settings changed: update nle_settings_copy");
     NLE_SET_STR(hackdir);
@@ -682,6 +704,7 @@ nle_settings_copy(nle_settings *d, const nle_settings *s)
     d->underfoot_glyphs = s->underfoot_glyphs;
     d->initial_seeds = s->initial_seeds;
     d->fix_moon_phase = s->fix_moon_phase;
+    d->show_stopped = s->show_stopped;
     d->time_seed = s->time_seed;
     d->time_seed_is_set = s->time_seed_is_set;
     d->skip_gamelogs = s->skip_gamelogs;
@@ -715,6 +738,8 @@ nle_start(nle_obs *obs, FILE *ttyrec, nle_settings *settings_p)
     }
     nle->obs_cache.strs_gap = !obs->inv_strs;
     nle->spawn_monsters = settings.spawn_monsters != 0; /* stock tests the int */
+    if (nle->has_ttyrec && settings.show_stopped)
+        nle->has_ttyrec = 2;
     nle->underfoot_glyphs = (char) settings.underfoot_glyphs;
 
     /* Initialise the level generation RNG */

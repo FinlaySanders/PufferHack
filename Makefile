@@ -156,7 +156,7 @@ bench/phbench: bench/phbench.c include/pufferhack.h verify/src/keylog.h
 
 # make test: every test in tests/ (tests/README.md), built against the library and run by tests/run.sh
 TESTS = smoke build kitkeep movesused engrid wishid kprops idpref tried floor route badoptions teardown caches latebind ckptopts ckpt_save \
-  ckpt_history ckpt_diff config keylog
+  ckpt_history ckpt_diff config keylog stopped
 TFLAGS = -O1 -Wall -Wextra -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify/src \
   -Itests
 

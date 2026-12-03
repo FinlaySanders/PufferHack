@@ -179,6 +179,8 @@ E void FDECL(addtopl, (const char *));
 E void NDECL(more);
 E void FDECL(update_topl, (const char *));
 E void NDECL(topl_written);
+E void NDECL(topl_show_stopped);
+E void FDECL(tty_show_stopped, (const char *));
 E void FDECL(putsyms, (const char *));
 
 /* ### wintty.c ### */

@@ -142,6 +142,7 @@ const struct window_procs tty_procs = {
 
 extern void FDECL(cmov, (int, int));   /* From termcap.c */
 extern void FDECL(nocmov, (int, int)); /* From termcap.c */
+extern void FDECL(nle_rec_only, (int)); /* From nle.c */
 
 /* Per-env file-local state. Was a pile of `static __thread`
  * declarations scattered through wintty.c, each at the top of its
@@ -1453,6 +1454,7 @@ const char *str;
 {
     winid i;
 
+    topl_show_stopped();
     tty_suspend_nhwindows(str);
     /*
      * Disable windows to avoid calls to window routines.
@@ -2401,6 +2403,8 @@ boolean blocking;
         panic(winpanicstr, window);
     if (cw->wflags & WIN_CANCELLED)
         return;
+    if (cw->type == NHW_MENU || cw->type == NHW_TEXT || (cw->type == NHW_MESSAGE && blocking))
+        topl_show_stopped();
     ttyDisplay->lastwin = window;
     ttyDisplay->rawprint = 0;
 
@@ -3429,6 +3433,68 @@ end_glyphout()
         ttyDisplay->color = NO_COLOR;
     }
 #endif
+}
+
+/* settings.show_stopped (topl.c): TEXT, a top line an ESC at --More-- stopped, drawn into the recording alone with its
+   --More-- and the record of a dismissal, then the rows it took put back as docorner does. The terminal's cursor and
+   colour end as they began and the port's picture of them is kept, so the game writes on as it would have */
+void
+tty_show_stopped(text)
+const char *text;
+{
+    struct DisplayDesc dd = *ttyDisplay;
+    struct WinDesc *bw = wins[BASE_WINDOW], *mw = WIN_MAP != WIN_ERR ? wins[WIN_MAP] : 0;
+    int bx = bw->curx, by = bw->cury, mx = mw ? mw->curx : 0, my = mw ? mw->cury : 0, x, y, g, rows = 0;
+#if defined(ASCIIGRAPH) && !defined(NO_TERMS)
+    boolean gf = GFlag;
+#endif
+
+    nle_rec_only(0);
+    xputs("\0337");
+    cmov(0, 0);
+    end_glyphout();
+    for (; *text; text++) {
+        if (*text == '\n' || ttyDisplay->curx == CO - 1) {
+            cl_end();
+            cmov(0, ++rows);
+            if (*text == '\n')
+                continue;
+        }
+        (void) putchar(*text);
+        ttyDisplay->curx++;
+    }
+    cl_end();
+    if (ttyDisplay->curx >= CO - 8) {
+        cmov(0, ++rows);
+        cl_end();
+    }
+    if (flags.standout)
+        standoutbeg();
+    xputs(defmorestr);
+    if (flags.standout)
+        standoutend();
+    nle_rec_only(1);
+    for (y = 0; y <= rows; y++) {
+        cmov(0, y);
+        cl_end();
+        if (mw && y >= (int) mw->offy && y - (int) mw->offy < ROWNO)
+            for (x = 1; x < COLNO; x++)
+                if ((g = nle_port_glyph_at(x, y - (int) mw->offy)) != cmap_to_glyph(S_stone))
+                    tty_print_glyph(WIN_MAP, x, y - (int) mw->offy, g, NO_GLYPH);
+    }
+    end_glyphout();
+#if defined(ASCIIGRAPH) && !defined(NO_TERMS)
+    if ((GFlag = gf) != 0)
+        graph_on();
+#endif
+    if (dd.color != NO_COLOR)
+        term_start_color(dd.color);
+    xputs("\0338");
+    nle_rec_only(2);
+    *ttyDisplay = dd;
+    bw->curx = bx, bw->cury = by;
+    if (mw)
+        mw->curx = mx, mw->cury = my;
 }
 
 #ifndef WIN32

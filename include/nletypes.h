@@ -148,6 +148,10 @@ typedef struct nle_settings {
      * instead of using real system time.
      */
     bool fix_moon_phase;
+    /* a recording shows the messages an ESC at --More-- stopped: each top line of them with its --More--, a channel 3 record
+       where a player's dismissal would be, and the screen put back (win/tty/topl.c). These records are extra: the game, its
+       observations and the rest of the recording are as without it */
+    bool show_stopped;
     unsigned long time_seed;
     bool time_seed_is_set;
 
@@ -196,7 +200,7 @@ typedef struct nle_globals {
     char tty_emit;
     /* settings.spawn_monsters / underfoot_glyphs, read every turn: kept beside the window-port fields every step reads */
     char spawn_monsters, underfoot_glyphs;
-    char has_ttyrec; /* ttyrec != NULL */
+    char has_ttyrec; /* ttyrec != NULL: 1, or 2 with settings.show_stopped */
     char cmd_shared; /* this game's Cmd equals nh_cmd_shared, so cmd.c reads the shared copy (nh_cmd_share) */
     struct nh_obs_cache obs_cache;
 
@@ -232,6 +236,8 @@ typedef struct nle_globals {
     /* moves the hero has spent (allmain's moveloop, each time a command or an occupation step took time): a command that
        leaves it unchanged was refused or cancelled. Per game, not checkpointed */
     long moves_used;
+    char topl_stopped[320]; /* win/tty/topl.c: the stopped top line not yet shown (settings.show_stopped); empty at every key */
+    char rec_only; /* nle_rec_only: output goes to the recording alone */
 } nle_ctx_t;
 
 /* the action that runs ph_build_run() inside the game (win/rl/winrl.cc getch_method); not a key */
