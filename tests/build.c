@@ -206,6 +206,22 @@ main(int argc, char **argv)
     }
     ph_end(g);
 
+    /* hunger follows the count without the faint roll (so no deafness); 'fainted' puts the hero mid-faint */
+    g = start(&cfg);
+    rc = ph_build(g, &obs, "nutrition -100\n", err, sizeof err);
+    {
+        static char dump[1 << 16];
+
+        ph_hero_dump(g, dump, sizeof dump);
+        CHECK(rc == 0 && dump_int(dump, "hunger") == 4 && !strstr(dump, "\nprop 16 "), "nutrition -100: %s hunger %d\n%s", err, dump_int(dump, "hunger"), dump);
+        ph_end(g);
+        g = start(&cfg);
+        rc = ph_build(g, &obs, "nutrition -100 fainted\nstatus deaf 12\n", err, sizeof err);
+        ph_hero_dump(g, dump, sizeof dump);
+        CHECK(rc == 0 && dump_int(dump, "hunger") == 5 && strstr(dump, "\nprop 16 "), "fainted: %s hunger %d\n%s", err, dump_int(dump, "hunger"), dump);
+    }
+    ph_end(g);
+
     /* the Astral Plane, which needs the Amulet */
     g = start(&cfg);
     rc = ph_build(g, &obs, "xl 20\nitem the Amulet of Yendor\nlevel astral\n", err, sizeof err);

@@ -20,7 +20,8 @@
  *                            polymorph_control regeneration energy_regeneration protection slow_digestion fast
  *                            free_action reflecting antimagic halluc_res jumping invis displaced aggravate_monster
  *   luck N, align N (alignment record), prayer N (prayer timeout), anger N (the god's anger), protection N (divine
- *                            AC), nutrition N, turn N, exp N (experience points, kept within the level's range), conduct
+ *                            AC), nutrition N [fainted] (u.uhunger; the hunger state follows it without the faint roll,
+ *                            'fainted' puts the hero mid-faint), turn N, exp N (experience points, kept within the level's range), conduct
  *                            NAME N (u.uconduct counters: food unvegan unvegetarian gnostic weaphit killer literate
  *                            polypiles polyselfs wishes wisharti). luck is the hero's own: the +1 of a full moon and the -1 of a
  *                            Friday the 13th on the day the game runs are added to it, as the game does at its start
@@ -962,8 +963,24 @@ ph_build_run()
                     err = BERR("status %s: turns left, 1 or more", v);
                 else if (pass == 3) /* after the items: a blindfold's or a ring's effect is theirs */
                     bstatus_set(i, (long) n);
+            } else if (!strcmp(w, "nutrition")) {
+                const char *f;
+
+                if (!bint(bnext(&p), &n))
+                    err = BERR("nutrition: a number");
+                else if ((f = bnext(&p)) != 0 && strcmp(f, "fainted"))
+                    err = BERR("nutrition N [fainted]");
+                else if (pass == 3) {
+                    /* the state follows the count: newuhs's faint roll is skipped (multi < 0) unless the spec says the
+                     * hero is mid-faint, when newuhs faints a hero who was not yet Weak for sure (eat.c) */
+                    u.uhunger = (int) n;
+                    if (f)
+                        newuhs(FALSE);
+                    else
+                        multi = -1, newuhs(FALSE), multi = 0;
+                }
             } else if (!strcmp(w, "luck") || !strcmp(w, "align") || !strcmp(w, "prayer") || !strcmp(w, "anger")
-                       || !strcmp(w, "protection") || !strcmp(w, "nutrition") || !strcmp(w, "turn")) {
+                       || !strcmp(w, "protection") || !strcmp(w, "turn")) {
                 if (!bint(bnext(&p), &n))
                     err = BERR("%s: a number", w);
                 else if (!strcmp(w, "luck") && (n < LUCKMIN || n > LUCKMAX))
@@ -986,9 +1003,7 @@ ph_build_run()
                         u.ublessed = (int) n;
                         if (n > 0)
                             HProtection |= FROMOUTSIDE;
-                    } else if (!strcmp(w, "nutrition"))
-                        u.uhunger = (int) n, newuhs(FALSE);
-                    else
+                    } else
                         moves = monstermoves = n;
                 }
             } else if (!strcmp(w, "skill")) {
