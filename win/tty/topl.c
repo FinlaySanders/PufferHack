@@ -284,10 +284,36 @@ const char *bp;
         topl_show_stopped();
 }
 
-/* the stopped top line not yet shown goes to the recording. Called before anything else draws on the top line or reads a
-   key */
+STATIC_DCL void FDECL(show_stopped, (BOOLEAN_P));
+
+/* the stopped top line not yet shown goes to the recording with its --More--. Called before anything else draws on the
+   top line or asks for a key */
 void
 topl_show_stopped()
+{
+    show_stopped(FALSE);
+}
+
+/* ... and before a key is read with the top line left standing (a command, a position): the turn's last line, which
+   has no --More-- and stays until that key */
+void
+topl_show_last()
+{
+    show_stopped(TRUE);
+}
+
+/* ... and once that key has come: the rows the last line took put back */
+void
+topl_unshow_last()
+{
+    if (current_nle_ctx->topl_shown)
+        tty_unshow_stopped(current_nle_ctx->topl_shown);
+    current_nle_ctx->topl_shown = 0;
+}
+
+STATIC_OVL void
+show_stopped(last)
+boolean last;
 {
     char *tl, *otl;
     int n0;
@@ -307,7 +333,7 @@ topl_show_stopped()
         *tl++ = '\n';
         n0 = (int) strlen(tl);
     }
-    tty_show_stopped(stopped);
+    current_nle_ctx->topl_shown = (char) tty_show_stopped(stopped, last);
     *stopped = 0;
 }
 

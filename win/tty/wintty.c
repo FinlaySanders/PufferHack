@@ -3435,22 +3435,81 @@ end_glyphout()
 #endif
 }
 
-/* settings.show_stopped (topl.c): TEXT, a top line an ESC at --More-- stopped, drawn into the recording alone with its
-   --More-- and the record of a dismissal, then the rows it took put back as docorner does. The terminal's cursor and
-   colour end as they began and the port's picture of them is kept, so the game writes on as it would have */
-void
-tty_show_stopped(text)
-const char *text;
-{
-    struct DisplayDesc dd = *ttyDisplay;
-    struct WinDesc *bw = wins[BASE_WINDOW], *mw = WIN_MAP != WIN_ERR ? wins[WIN_MAP] : 0;
-    int bx = bw->curx, by = bw->cury, mx = mw ? mw->curx : 0, my = mw ? mw->cury : 0, x, y, g, rows = 0;
-#if defined(ASCIIGRAPH) && !defined(NO_TERMS)
-    boolean gf = GFlag;
-#endif
+/* settings.show_stopped (topl.c): what a shown top line draws goes to the recording alone, between shown_begin and
+   shown_end. The terminal's cursor and colour end as they began and the port's picture of them is kept, so the game
+   writes on as it would have */
+struct shown {
+    struct DisplayDesc dd;
+    int bx, by, mx, my;
+    boolean gf;
+};
 
+STATIC_OVL void
+shown_begin(s)
+struct shown *s;
+{
+    struct WinDesc *bw = wins[BASE_WINDOW], *mw = WIN_MAP != WIN_ERR ? wins[WIN_MAP] : 0;
+
+    s->dd = *ttyDisplay;
+    s->bx = bw->curx, s->by = bw->cury, s->mx = mw ? mw->curx : 0, s->my = mw ? mw->cury : 0;
+#if defined(ASCIIGRAPH) && !defined(NO_TERMS)
+    s->gf = GFlag;
+#endif
     nle_rec_only(0);
     xputs("\0337");
+}
+
+STATIC_OVL void
+shown_end(s)
+struct shown *s;
+{
+    struct WinDesc *bw = wins[BASE_WINDOW], *mw = WIN_MAP != WIN_ERR ? wins[WIN_MAP] : 0;
+
+    end_glyphout();
+#if defined(ASCIIGRAPH) && !defined(NO_TERMS)
+    if ((GFlag = s->gf) != 0)
+        graph_on();
+#endif
+    if (s->dd.color != NO_COLOR)
+        term_start_color(s->dd.color);
+    xputs("\0338");
+    nle_rec_only(2);
+    *ttyDisplay = s->dd;
+    bw->curx = s->bx, bw->cury = s->by;
+    if (mw)
+        mw->curx = s->mx, mw->cury = s->my;
+}
+
+/* the rows a shown line took, put back as docorner does */
+STATIC_OVL void
+shown_putback(rows)
+int rows;
+{
+    struct WinDesc *mw = WIN_MAP != WIN_ERR ? wins[WIN_MAP] : 0;
+    int x, y, g;
+
+    for (y = 0; y < rows; y++) {
+        cmov(0, y);
+        cl_end();
+        if (mw && y >= (int) mw->offy && y - (int) mw->offy < ROWNO)
+            for (x = 1; x < COLNO; x++)
+                if ((g = nle_port_glyph_at(x, y - (int) mw->offy)) != cmap_to_glyph(S_stone))
+                    tty_print_glyph(WIN_MAP, x, y - (int) mw->offy, g, NO_GLYPH);
+    }
+}
+
+/* TEXT, a top line an ESC at --More-- stopped, drawn into the recording as a player would have seen it: with its
+   --More-- and the record of a dismissal, then the rows it took put back; or LAST, the line the game then waits for a
+   key under, with no --More-- and left standing until that key (tty_unshow_stopped takes the rows returned) */
+int
+tty_show_stopped(text, last)
+const char *text;
+boolean last;
+{
+    struct shown s;
+    int rows = 0;
+
+    shown_begin(&s);
     cmov(0, 0);
     end_glyphout();
     for (; *text; text++) {
@@ -3464,6 +3523,10 @@ const char *text;
         ttyDisplay->curx++;
     }
     cl_end();
+    if (last) {
+        shown_end(&s);
+        return rows + 1;
+    }
     if (ttyDisplay->curx >= CO - 8) {
         cmov(0, ++rows);
         cl_end();
@@ -3474,27 +3537,21 @@ const char *text;
     if (flags.standout)
         standoutend();
     nle_rec_only(1);
-    for (y = 0; y <= rows; y++) {
-        cmov(0, y);
-        cl_end();
-        if (mw && y >= (int) mw->offy && y - (int) mw->offy < ROWNO)
-            for (x = 1; x < COLNO; x++)
-                if ((g = nle_port_glyph_at(x, y - (int) mw->offy)) != cmap_to_glyph(S_stone))
-                    tty_print_glyph(WIN_MAP, x, y - (int) mw->offy, g, NO_GLYPH);
-    }
-    end_glyphout();
-#if defined(ASCIIGRAPH) && !defined(NO_TERMS)
-    if ((GFlag = gf) != 0)
-        graph_on();
-#endif
-    if (dd.color != NO_COLOR)
-        term_start_color(dd.color);
-    xputs("\0338");
-    nle_rec_only(2);
-    *ttyDisplay = dd;
-    bw->curx = bx, bw->cury = by;
-    if (mw)
-        mw->curx = mx, mw->cury = my;
+    shown_putback(rows + 1);
+    shown_end(&s);
+    return 0;
+}
+
+/* the key the last line stood for has come: its rows put back */
+void
+tty_unshow_stopped(rows)
+int rows;
+{
+    struct shown s;
+
+    shown_begin(&s);
+    shown_putback(rows);
+    shown_end(&s);
 }
 
 #ifndef WIN32

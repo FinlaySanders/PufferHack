@@ -1025,9 +1025,11 @@ int
 NetHackRL::getch_method()
 {
     if (showing_stopped())
-        topl_show_stopped();
+        topl_show_last();
     fill_obs(nle_get_obs());
     int a = ((nle_obs *) nle_yield(TRUE))->action;
+    if (showing_stopped())
+        topl_unshow_last();
     if (a == PH_BUILD_KEY) { /* ph_build: rebuild the hero here, inside the game, then redraw (^R takes no time) */
         ph_build_run();
         return 0x12;

@@ -2,8 +2,9 @@
    seed with the same keys (ESC at every --More--), recorded without the setting and with it. Every observation after
    every key is the same, the screen and its cursor included, and so is the hero's dump at the end: the game is not
    touched. Only the second recording holds channel 3 records (the dismissals nobody typed), each between an output
-   record that draws a top line with its --More-- and one that puts the screen back; with those three left out, the
-   second recording is the first. */
+   record that draws a top line with its --More-- and one that puts the screen back, and the turn's last stopped line
+   as two output records: the line with no --More-- before the next key, the screen put back after it. With those left
+   out, the second recording is the first. */
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,16 +62,17 @@ static int obs_hash(const nle_obs *o, unsigned long *h, const unsigned long *ref
 
 /* the recording as one stream: its output bytes run together, each key or score record marked where it falls. Channel 3
    records are counted and left out with the output record on either side: before, a frame saving the cursor that draws
-   a --More--; after, the screen put back and the cursor restored */
-static size_t stream(const char *path, unsigned char **out, long *shown)
+   a --More--; after, the screen put back and the cursor restored. A frame saving the cursor with no channel 3 record
+   after it is a turn's last line: counted in *lasts and left out with the next output record, which puts it back */
+static size_t stream(const char *path, unsigned char **out, long *shown, long *lasts)
 {
     FILE *f = fopen(path, "rb");
     size_t cap = 1 << 20, len = 0, prev = 0, plen = 0;
-    int head[3], after = 0, pch = -1;
+    int head[3], after = 0, pch = -1, frame = 0, standing = 0;
     unsigned char ch, *s = malloc(cap);
     static unsigned char body[1 << 16];
 
-    *shown = 0;
+    *shown = *lasts = 0;
     while (f && fread(head, sizeof head, 1, f) == 1 && fread(&ch, 1, 1, f) == 1) {
         size_t n = (size_t) head[2];
         if (ch > 3 || n > sizeof body || fread(body, 1, n, f) != n) {
@@ -79,6 +81,12 @@ static size_t stream(const char *path, unsigned char **out, long *shown)
         }
         if (len + n + 16 > cap)
             s = realloc(s, cap = 2 * (len + n + 16));
+        if (frame && ch != 3) { /* the record before was a last line */
+            CHECK(plen > 4 && !memcmp(s + prev + plen - 2, "\0338", 2) && !memmem(s + prev, plen, "--More--", 8) && !standing,
+                  "%s: a last line with a --More--, or over another", path);
+            len = prev, standing = 1, ++*lasts;
+        }
+        frame = 0;
         if (ch == 3) {
             CHECK(pch == 0 && plen > 10 && !memcmp(s + prev, "\0337", 2) && memmem(s + prev, plen, "--More--", 8),
                   "%s: a dismissal with no frame before it", path);
@@ -86,14 +94,21 @@ static size_t stream(const char *path, unsigned char **out, long *shown)
         } else if (after) {
             CHECK(ch == 0 && n >= 2 && !memcmp(body + n - 2, "\0338", 2), "%s: a frame not put back", path);
             after = 0;
+        } else if (standing && ch == 0) {
+            CHECK(n >= 4 && !memcmp(body, "\0337", 2) && !memcmp(body + n - 2, "\0338", 2), "%s: a last line not put back", path);
+            standing = 0;
         } else {
+            CHECK(!standing || ch == 1 || ch == 2, "%s: a last line not standing until a key", path);
             prev = len, plen = n;
+            frame = ch == 0 && n >= 2 && !memcmp(body, "\0337", 2);
             if (ch)
                 memcpy(s + len, "\0\0REC", 5), s[len + 5] = ch, len += 6;
             memcpy(s + len, body, n), len += n;
         }
         pch = ch;
     }
+    if (frame) /* the game ended under its last line */
+        len = prev, ++*lasts;
     CHECK(!after, "%s: ends inside a frame", path);
     if (f)
         fclose(f);
@@ -109,7 +124,7 @@ int main(int argc, char **argv)
     int games = argc > 3 ? atoi(argv[3]) : 12, maxkeys = argc > 4 ? atoi(argv[4]) : 3000;
     static nle_settings s;
     char p[4400], var[4200];
-    long shown = 0, stops = 0;
+    long shown = 0, lasts = 0, stops = 0;
 
     if (maxkeys > MAXKEYS)
         maxkeys = MAXKEYS;
@@ -188,19 +203,20 @@ int main(int argc, char **argv)
         }
         CHECK(!strcmp(dump[0], dump[1]), "game %d: the hero's dump differs with show_stopped", g);
         unsigned char *ra, *rb;
-        long na, nb;
+        long na, nb, nla, nlb;
         size_t la, lb;
         snprintf(p, sizeof p, "%s/g%02d.0.ttyrec", out, g);
-        la = stream(p, &ra, &na);
+        la = stream(p, &ra, &na, &nla);
         snprintf(p, sizeof p, "%s/g%02d.1.ttyrec", out, g);
-        lb = stream(p, &rb, &nb);
-        CHECK(na == 0, "game %d: %ld dismissals recorded without show_stopped", g, na);
-        CHECK(la == lb && !memcmp(ra, rb, la), "game %d: the recording differs beyond the %ld frames shown", g, nb);
+        lb = stream(p, &rb, &nb, &nlb);
+        CHECK(na == 0 && nla == 0, "game %d: %ld dismissals and %ld last lines recorded without show_stopped", g, na, nla);
+        CHECK(la == lb && !memcmp(ra, rb, la), "game %d: the recording differs beyond the %ld frames shown", g, nb + nlb);
         free(ra), free(rb);
-        shown += nb;
+        shown += nb, lasts += nlb;
     }
-    CHECK(shown > 20, "only %ld stopped top lines shown", shown);
+    CHECK(shown > 20 && lasts > 20, "only %ld stopped top lines shown with a --More-- and %ld last", shown, lasts);
     if (!fails)
-        printf("ok: %d games, %ld ESCs at --More--, %ld stopped top lines shown, the games the same\n", games, stops, shown);
+        printf("ok: %d games, %ld ESCs at --More--, %ld stopped top lines shown with a --More-- and %ld last, the games the same\n",
+               games, stops, shown, lasts);
     return fails != 0;
 }

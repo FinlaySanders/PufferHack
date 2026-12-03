@@ -238,6 +238,7 @@ typedef struct nle_globals {
     long moves_used;
     char topl_stopped[320]; /* win/tty/topl.c: the stopped top line not yet shown (settings.show_stopped); empty at every key */
     char rec_only; /* nle_rec_only: output goes to the recording alone */
+    char topl_shown; /* win/tty/topl.c: the rows the turn's last stopped line holds in the recording until the next key */
 } nle_ctx_t;
 
 /* the action that runs ph_build_run() inside the game (win/rl/winrl.cc getch_method); not a key */

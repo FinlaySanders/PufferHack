@@ -180,7 +180,10 @@ E void NDECL(more);
 E void FDECL(update_topl, (const char *));
 E void NDECL(topl_written);
 E void NDECL(topl_show_stopped);
-E void FDECL(tty_show_stopped, (const char *));
+E void NDECL(topl_show_last);
+E void NDECL(topl_unshow_last);
+E int FDECL(tty_show_stopped, (const char *, BOOLEAN_P));
+E void FDECL(tty_unshow_stopped, (int));
 E void FDECL(putsyms, (const char *));
 
 /* ### wintty.c ### */
