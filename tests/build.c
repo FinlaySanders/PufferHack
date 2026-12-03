@@ -243,14 +243,16 @@ main(int argc, char **argv)
     }
     ph_end(g);
 
-    /* hunger follows the count without the faint roll (so no deafness); 'fainted' puts the hero mid-faint */
+    /* hunger follows the count without the faint roll (so no deafness); 'fainted' puts the hero mid-faint; the St given
+       is the one shown, which Weak lowers by one */
     g = start(&cfg);
-    rc = ph_build(g, &obs, "nutrition -100\n", err, sizeof err);
+    rc = ph_build(g, &obs, "attr St 14\nnutrition -100\n", err, sizeof err);
     {
         static char dump[1 << 16];
 
         ph_hero_dump(g, dump, sizeof dump);
         CHECK(rc == 0 && dump_int(dump, "hunger") == 4 && !strstr(dump, "\nprop 16 "), "nutrition -100: %s hunger %d\n%s", err, dump_int(dump, "hunger"), dump);
+        CHECK(strstr(dump, "attr 0 base 15 max 15 cur 14\n"), "a Weak hero's St 14 shown is base 15\n%s", dump);
         ph_end(g);
         g = start(&cfg);
         rc = ph_build(g, &obs, "nutrition -100 fainted\nstatus deaf 12\n", err, sizeof err);
@@ -393,6 +395,7 @@ main(int argc, char **argv)
             "spell sleep 0\n"
             "skill attack spells expert\n"
             "skill dagger +1\n"
+            "skill quarterstaff unskilled\n"
             "item let=B blessed bag of holding\n"
             "item in=B 3 uncursed potions of healing\n"
             "item in=B let=S uncursed sack\n"
@@ -428,9 +431,10 @@ main(int argc, char **argv)
             spells += s == dump || s[-1] == '\n';
         CHECK(spells == 3 && strstr(dump, "spell magic missile 7000\n") && strstr(dump, "spell identify 15000\n")
               && strstr(dump, "spell sleep 0\n"), "spells: only the three listed, aged 5,000 turns\n%s", dump);
-        /* 13 slots from 13 levels; attack spells basic -> skilled -> expert costs 1 + 2, dagger unskilled -> basic 1 */
-        CHECK(strstr(dump, "slots 9\n") && strstr(dump, "skill attack spells 4\n") && strstr(dump, "skill dagger 2\n"),
-              "skills and slots\n%s", dump);
+        /* 13 slots from 13 levels; attack spells basic -> skilled -> expert costs 1 + 2, dagger unskilled -> basic 1, the
+           kit quarterstaff's free Basic taken away gives its 1 back */
+        CHECK(strstr(dump, "slots 10\n") && strstr(dump, "skill attack spells 4\n") && strstr(dump, "skill dagger 2\n")
+              && strstr(dump, "skill quarterstaff 1\n"), "skills and slots\n%s", dump);
         CHECK(has_item("bag of holding containing 3 items"), "the bag's name counts its stacks");
         CHECK(strstr(dump, "in B 3 uncursed potions of healing\t") && strstr(dump, "in B an uncursed sack containing 1 item\t")
               && strstr(dump, "in B a blessed scroll of charging\t") && strstr(dump, "in S an uncursed ") && !strstr(dump, "levitation")

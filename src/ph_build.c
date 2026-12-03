@@ -12,7 +12,8 @@
  *   clear | keep             the starting inventory (default clear)
  *   xl N                     experience level (gained one at a time: HP, Pw and level intrinsics as in play)
  *   hp CUR [MAX], pw CUR [MAX]
- *   attr St|Dx|Co|In|Wi|Ch V  (St: 3..18, 18/xx, 18/**, 19..25)
+ *   attr St|Dx|Co|In|Wi|Ch V  the status line's value (St: 3..18, 18/xx, 18/**, 19..25); a Weak hero's St and a
+ *                            wounded-legged one's Dx are set one above it, as the game shows them one below the base
  *   intrinsic NAME           fire_res cold_res sleep_res disint_res shock_res poison_res acid_res stone_res drain_res
  *   status NAME N           a timed condition with N turns left: blinded confusion stunned halluc vomiting deaf foodpois
  *                            ill slimed stoned wounded_legs levitation see_invis fast invis strangled glib sleepy fumbling
@@ -27,7 +28,7 @@
  *                            Friday the 13th on the day the game runs are added to it, as the game does at its start
  *   skill NAME LEVEL         restricted|unskilled|basic|skilled|expert|master|grand master (NAME as #enhance shows it),
  *                            or +N: N advances above the role's starting level. Each step up uses skill slots as #enhance
- *                            does, so put xl first
+ *                            does, so put xl first; a step below the rolled kit's level gives its slots back
  *   nospells                 forget the role's starting spells (they differ from game to game)
  *   spellage N               every spell known so far has N fewer turns of retention (a hero N turns into the game)
  *   spell NAME [RETENTION]   a known spell (book name without "spellbook of"), retention in turns (default 20000)
@@ -836,7 +837,8 @@ ph_build_run()
     long n, m;
     d_level target;
     int have_target = 0, at = 0, atx = 0, aty = 0; /* at: 0 random, 1 up stairs, 2 down stairs, 3 X,Y */
-    int have_lseed = 0, nfloor = 0, i;
+    int have_lseed = 0, nfloor = 0, i, attrv[A_MAX] = { 0 };
+    boolean pick;
     unsigned long lseed = 0;
     static char floors[8][BUFSZ];
 
@@ -961,7 +963,7 @@ ph_build_run()
                 else if (i == A_STR ? !bstr(v, &val) : !(bint(v, &l) && l >= 3 && l <= 25 && ((val = (int) l), 1)))
                     err = BERR("attr %s %s: out of range", a, v);
                 else if (pass == 1)
-                    ABASE(i) = AMAX(i) = (schar) val;
+                    ABASE(i) = AMAX(i) = (schar) val, attrv[i] = val;
             } else if (!strcmp(w, "intrinsic")) {
                 char *v = bnext(&p);
                 int i;
@@ -1254,8 +1256,14 @@ ph_build_run()
         free(copy);
     }
     free(buf);
+    /* an attr is the status line's ACURR: Weak's -1 on St (eat.c newuhs) and wounded legs' on Dx sit on top of the base */
+    for (i = 0; i < A_MAX; i++)
+        if (attrv[i] && ATEMP(i))
+            ABASE(i) = AMAX(i) = (schar) (attrv[i] - ATEMP(i));
     if (!err && geno)
         kill_genocided_monsters(); /* on the starting level, and the pet */
+    pick = flags.pickup;
+    flags.pickup = 0; /* goto_level and teleds autopickup the arrival square: the real hero's turn did not */
     if (!err && have_target && !on_level(&target, &u.uz)) {
         boolean wiz = wizard;
 
@@ -1292,6 +1300,7 @@ ph_build_run()
                 err = BERR("level: no room to move the monster on the arrival square");
         }
     }
+    flags.pickup = pick;
     for (i = 0; !err && i < nfloor; i++)
         err = bfloor(floors[i]);
     set_moreluck();

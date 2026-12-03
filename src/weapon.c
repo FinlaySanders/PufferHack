@@ -1835,7 +1835,9 @@ register struct obj *obj;
 /*weapon.c*/
 
 /* PufferHack start states (ph_build.c): a skill at a level, each step up paid for from the free slots and recorded as
-   #enhance does (skill_advance); a restricted skill is unrestricted first, as a gift weapon's is */
+   #enhance does (skill_advance); a restricted skill is unrestricted first, as a gift weapon's is; a step down gives its
+   slots back (lose_weapon_skill): the kit the build rolled had a weapon the real hero's had not (a Barbarian's two-handed
+   sword for its battle-axe), so its free Basic pays for the real kit weapon's */
 void
 ph_skill_set(skill, lev)
 int skill, lev;
@@ -1846,6 +1848,10 @@ int skill, lev;
     }
     if (P_MAX_SKILL(skill) < lev)
         P_MAX_SKILL(skill) = lev;
+    while (P_SKILL(skill) > lev && P_SKILL(skill) > P_UNSKILLED) {
+        P_SKILL(skill)--;
+        u.weapon_slots += slots_required(skill);
+    }
     while (P_SKILL(skill) < lev) {
         int need = slots_required(skill);
 
