@@ -50,7 +50,8 @@
  *                            not_ready pissed_off)
  *   item [FLAG ...] TEXT     TEXT as for a wish (blessed +2 gray dragon scale mail, 3 uncursed potions of healing,
  *                            the Excalibur, the Amulet of Yendor; "partly eaten" before a food's name: half its
- *                            nutrition eaten). FLAGs: worn wield swap twoweap quiver lring rring
+ *                            nutrition eaten, or the FLAG left=N: N nutrition left on it, the weight to match).
+ *                            FLAGs: worn wield swap twoweap quiver lring rring
  *                            unid (type not discovered) nobuc (BUC not known) noench (enchantment/charges not known)
  *                            let=C (inventory letter), in=C (inside the container with letter C, which comes first
  *                            in the spec; a container made with in= and let= keeps that letter for the items inside
@@ -520,7 +521,7 @@ btext_shows_known(const char *text)
 static int
 bitem(char *rest)
 {
-    int fl = 0, let = 0, in = 0;
+    int fl = 0, let = 0, in = 0, left = 0;
     char *p = rest, text[BUFSZ];
     struct obj *otmp, *o2;
 
@@ -548,6 +549,7 @@ bitem(char *rest)
         else if (IS("noench")) fl |= BW_NOENCH;
         else if (len == 5 && !strncmp(q, "let=", 4) && letter(q[4])) let = q[4];
         else if (len == 4 && !strncmp(q, "in=", 3) && letter(q[3])) in = q[3];
+        else if (len > 5 && !strncmp(q, "left=", 5) && digit(q[5])) left = atoi(q + 5), fl |= BW_EATEN;
         else {
             p = q;
             break;
@@ -567,7 +569,13 @@ bitem(char *rest)
     if ((fl & BW_EATEN) && otmp->oclass == FOOD_CLASS && otmp->otyp != TIN) {
         int full = otmp->otyp == CORPSE ? mons[otmp->corpsenm].cnutrit : objects[otmp->otyp].oc_nutrition;
 
-        otmp->oeaten = full / 2 > 0 ? full / 2 : 1;
+        if (otmp->otyp == LEMBAS_WAFER && Race_if(PM_ELF)) /* eat.c obj_nutrition: the races' lembas and cram */
+            full += full / 4;
+        else if (otmp->otyp == LEMBAS_WAFER && Race_if(PM_ORC))
+            full -= full / 4;
+        else if (otmp->otyp == CRAM_RATION && Race_if(PM_DWARF))
+            full += full / 6;
+        otmp->oeaten = left > 0 ? (left < full ? left : full) : full / 2 > 0 ? full / 2 : 1; /* left=N, else half */
         otmp->owt = weight(otmp);
     }
     if (Is_container(otmp) && Has_contents(otmp)) {
@@ -590,7 +598,7 @@ bitem(char *rest)
         for (up = box; up; up = up->where == OBJ_CONTAINED ? up->ocontainer : 0)
             holding |= up->otyp == BAG_OF_HOLDING;
         if (!box || !Is_container(box) || box->otyp == BAG_OF_TRICKS || (holding && bblows(otmp))
-            || (fl & ~(BW_UNID | BW_NOBUC | BW_NOENCH))) {
+            || (fl & ~(BW_UNID | BW_NOBUC | BW_NOENCH | BW_EATEN))) {
             obfree(otmp, (struct obj *) 0);
             return BERR("item in=%c %s: no such container, or it cannot hold that", in, p);
         }
