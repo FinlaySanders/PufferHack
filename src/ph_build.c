@@ -7,6 +7,8 @@
  * clear/keep, attributes and levels, items, the rest, the level.
  *   pet none|keep|SPECIES [name=NAME]  the starting pet (default none); SPECIES: a tame one of that species (the name as in
  *                            monst.c) made beside the hero, christened NAME, in place of the starting pet
+ *   lycanthropy SPECIES      werejackal, wererat or werewolf: the hero carries it (set_ulycn, the beast form's innate
+ *                            intrinsics follow); dumped as 'lycn SPECIES'
  *   clear | keep             the starting inventory (default clear)
  *   xl N                     experience level (gained one at a time: HP, Pw and level intrinsics as in play)
  *   hp CUR [MAX], pw CUR [MAX]
@@ -306,6 +308,20 @@ bpet(const char *f, const char *name)
     if (name && *name)
         christen_monst(mtmp, name);
     return 1;
+}
+
+static int
+blycn(const char *f)
+{
+    static const int beasts[] = { PM_WEREJACKAL, PM_WERERAT, PM_WEREWOLF };
+    int i;
+
+    for (i = 0; i < SIZE(beasts); i++)
+        if (!strcmpi(mons[beasts[i]].mname, f)) {
+            set_ulycn(beasts[i]);
+            return 1;
+        }
+    return 0;
 }
 
 static int
@@ -645,8 +661,8 @@ bdump_obj(struct obj *o, char *buf, int cap, int n)
    followed by its 'obj' line of true fields; then the rest of the hero's truth for checking a tracker: 'hero ROLE RACE
    GENDER ALIGN0 ALIGN', turn, xl, exp, moon, friday13, enc, speed,
    nutrition, hunger, moreluck, protection, spellprot, hp, pw, gold, 'attr I base max cur', 'prop I intrinsic= extrinsic=
-   blocked= timeout=', 'event NAME V', 'achieve NAME', conduct, 'killed NAME' (uniques), 'pet NAME tame= name=', 'disco OTYP
-   NAME' (the discoveries list) and 'called OTYP TEXT' */
+   blocked= timeout=', 'event NAME V', 'achieve NAME', conduct, 'killed NAME' (uniques), 'lycn SPECIES' (u.ulycn), 'pet NAME
+   tame= name=', 'disco OTYP NAME' (the discoveries list) and 'called OTYP TEXT' */
 static int
 bdump_in(struct obj *box, int let, char *buf, int cap, int n)
 {
@@ -717,6 +733,8 @@ int cap;
     for (i = LOW_PM; i < NUMMONS; i++)
         if ((mons[i].geno & G_UNIQ) && mvitals[i].died)
             BD("killed %s\n", mons[i].mname);
+    if (u.ulycn >= LOW_PM)
+        BD("lycn %s\n", mons[u.ulycn].mname);
     {
         struct monst *m;
 
@@ -1104,6 +1122,13 @@ ph_build_run()
                     err = BERR("killed NAME");
                 else if (pass == 3 && !bkilled(p))
                     err = BERR("killed %s: not a unique monster", p);
+            } else if (!strcmp(w, "lycanthropy")) {
+                char *v = bnext(&p);
+
+                if (!v)
+                    err = BERR("lycanthropy SPECIES");
+                else if (pass == 1 && !blycn(v))
+                    err = BERR("lycanthropy %s: werejackal, wererat or werewolf", v);
             } else if (!strcmp(w, "genocide")) {
                 while (*p == ' ' || *p == '\t')
                     p++;

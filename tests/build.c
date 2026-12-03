@@ -446,11 +446,12 @@ main(int argc, char **argv)
         CHECK(days[0] && days[1], "luck on an ordinary day and under a full moon: %d %d", days[0], days[1]);
         g = start(&cfg);
         rc = ph_build(g, &obs, "xl 14\nturn 30000\nalign 37\nprayer 123\nanger 2\ngenocide master mind flayer\ngenocide mind flayer\n"
-                               "genocide electric eel\nlevel medusa at up\n", err, sizeof err);
+                               "genocide electric eel\nlycanthropy werewolf\nlevel medusa at up\n", err, sizeof err);
         ph_hero_dump(g, dump, sizeof dump);
         CHECK(rc == 0 && dump_int(dump, "align") == 37 && dump_int(dump, "prayer") == 123 && dump_int(dump, "anger") == 2
               && strstr(dump, "genocided mind flayer\n") && strstr(dump, "genocided master mind flayer\n")
               && strstr(dump, "genocided electric eel\n"), "piety and genocides: %d %s\n%s", rc, err, dump);
+        CHECK(strstr(dump, "\nlycn werewolf\n") && strstr(dump, "\nprop 9 intrinsic=") , "lycanthropy with its drain resistance:\n%s", dump);
         size_t pl = 0;
         void *pck = ph_ckpt_save(g, &pl);
         ph_end(g);
