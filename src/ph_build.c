@@ -570,6 +570,14 @@ bitem(char *rest)
     }
     if (!(otmp = bwish(text)))
         return BERR("item %s: the wish parser made nothing", p);
+    if (otmp->otyp == EGG) { /* a carried egg that had a species hatched within 200 turns (mkobj.c, timeout.c) */
+        kill_egg(otmp);
+        otmp->corpsenm = NON_PM;
+    }
+    if (!digit(*p) && otmp->quan > 1 && otmp->oclass != COIN_CLASS) { /* no count: one (mksobj stacks some food and ammo) */
+        otmp->quan = 1;
+        otmp->owt = weight(otmp);
+    }
     if ((fl & BW_EATEN) && otmp->oclass == FOOD_CLASS && otmp->otyp != TIN) {
         int full = otmp->otyp == CORPSE ? mons[otmp->corpsenm].cnutrit : objects[otmp->otyp].oc_nutrition;
 

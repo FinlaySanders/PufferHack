@@ -217,6 +217,32 @@ main(int argc, char **argv)
     }
     ph_end(g);
 
+    /* an item named without a count is one (mksobj stacks some food and ammo); a carried egg never hatches */
+    g = start(&cfg);
+    rc = ph_build(g, &obs, "turn 3000\nitem let=j egg\nitem let=k egg\nitem let=l egg\nitem let=m slime mold\nitem let=n slime mold\n"
+                  "item let=o slime mold\nitem let=p dart\nitem let=q dart\nitem let=r arrow\nitem let=s arrow\nitem 2 slime molds\n",
+                  err, sizeof err);
+    CHECK(rc == 0, "count build: %s", err);
+    obs.action = 's';
+    g = ph_step(g, &obs);
+    {
+        static char dump[1 << 16];
+        int eggs = 0, ones = 0, twos = 0;
+        char *s;
+
+        ph_hero_dump(g, dump, sizeof dump);
+        for (s = dump; (s = strstr(s, "\ninv ")) != 0; s++) {
+            char *e = strchr(s + 1, '\n'), *t = strchr(s, '\t');
+
+            if (!e || !t || t > e) continue;
+            if (!strncmp(t - 4, " egg", 4)) eggs++;
+            if (!strncmp(t - 11, " slime mold", 11) || !strncmp(t - 5, " dart", 5) || !strncmp(t - 6, " arrow", 6)) ones++;
+            if (!strncmp(s + 7, "2 ", 2) && !strncmp(t - 12, " slime molds", 12)) twos++;
+        }
+        CHECK(eggs == 3 && ones == 7 && twos == 1, "3 eggs kept, 7 single items, one pair (%d %d %d)\n%s", eggs, ones, twos, dump);
+    }
+    ph_end(g);
+
     /* hunger follows the count without the faint roll (so no deafness); 'fainted' puts the hero mid-faint */
     g = start(&cfg);
     rc = ph_build(g, &obs, "nutrition -100\n", err, sizeof err);
