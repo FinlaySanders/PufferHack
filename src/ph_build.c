@@ -5,7 +5,8 @@
  *
  * Spec: one command per line, '#' starts a comment. Lines run in this order whatever their order in the spec: pet,
  * clear/keep, attributes and levels, items, the rest, the level.
- *   pet none|keep            the starting pet (default none)
+ *   pet none|keep|SPECIES [name=NAME]  the starting pet (default none); SPECIES: a tame one of that species (the name as in
+ *                            monst.c) made beside the hero, christened NAME, in place of the starting pet
  *   clear | keep             the starting inventory (default clear)
  *   xl N                     experience level (gained one at a time: HP, Pw and level intrinsics as in play)
  *   hp CUR [MAX], pw CUR [MAX]
@@ -286,6 +287,24 @@ bkilled(const char *f)
     mvitals[m].mvflags |= G_EXTINCT;
     if (m == PM_MEDUSA)
         u.uachieve.killed_medusa = 1;
+    return 1;
+}
+
+/* a tame SPECIES beside the hero, named NAME (NULL: none); 0 when no species has that name */
+static int
+bpet(const char *f, const char *name)
+{
+    int m = name_to_mon(f);
+    struct monst *mtmp;
+
+    if (m < LOW_PM || strcmpi(mons[m].mname, f))
+        return 0;
+    mtmp = makemon(&mons[m], u.ux, u.uy, MM_EDOG);
+    if (!mtmp)
+        return 0;
+    initedog(mtmp);
+    if (name && *name)
+        christen_monst(mtmp, name);
     return 1;
 }
 
@@ -829,11 +848,25 @@ ph_build_run()
             if (!(w = bnext(&p)))
                 continue;
             if (!strcmp(w, "pet")) {
-                char *v = bnext(&p);
-                if (!v || (strcmp(v, "none") && strcmp(v, "keep")))
-                    err = BERR("pet: none or keep");
-                else if (pass == 0)
-                    keep_pet = !strcmp(v, "keep");
+                char *nm = strstr(p, " name="), *e;
+
+                if (nm) {
+                    *nm = 0;
+                    nm += 6;
+                }
+                while (*p == ' ')
+                    p++;
+                for (e = p + strlen(p); e > p && e[-1] == ' ';)
+                    *--e = 0;
+                if (!*p)
+                    err = BERR("pet: none, keep or SPECIES [name=NAME]");
+                else if (!strcmp(p, "none") || !strcmp(p, "keep")) {
+                    if (pass == 0)
+                        keep_pet = !strcmp(p, "keep");
+                } else if (pass == 0 && (name_to_mon(p) < LOW_PM || strcmpi(mons[name_to_mon(p)].mname, p)))
+                    err = BERR("pet %s: not a species", p);
+                else if (pass == 3 && !bpet(p, nm))
+                    err = BERR("pet %s: could not be made", p);
             } else if (!strcmp(w, "clear") || !strcmp(w, "keep")) {
                 if (pass == 0)
                     keep_inv = !strcmp(w, "keep");

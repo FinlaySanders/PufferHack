@@ -472,6 +472,18 @@ main(int argc, char **argv)
             ph_end(g);
         }
         CHECK(pets[0] == 1 && pets[1] == 0, "pets in view: %d kept, %d with its species genocided", pets[0], pets[1]);
+        /* a pet of a given species, christened, in place of the starting pet; made beside the hero, it follows to the level */
+        g = start(&cfg);
+        rc = ph_build(g, &obs, "pet little dog name=Fido\nlevel depth 3 at up\n", err, sizeof err);
+        CHECK(rc == 0, "pet little dog: %s", err);
+        ph_hero_dump(g, dump, sizeof dump);
+        CHECK(strstr(dump, "\npet little dog tame=10 name=Fido\n") && !strstr(dump, "pet kitten"), "pet dump:\n%s", dump);
+        CHECK(dump_int(dump, "depth") == 3 || pets_in_view() == 1, "the pet followed: %d in view", pets_in_view());
+        ph_end(g);
+        g = start(&cfg);
+        rc = ph_build(g, &obs, "pet grue\n", err, sizeof err);
+        CHECK(rc == -1 && strstr(err, "pet grue"), "pet of no species: %d %s", rc, err);
+        ph_end(g);
         g = start(&cfg);
         rc = ph_build(g, &obs, "genocide grue\n", err, sizeof err);
         CHECK(rc == -1 && strstr(err, "genocide grue"), "genocide of no species: %d %s", rc, err);
