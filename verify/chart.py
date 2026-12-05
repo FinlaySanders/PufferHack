@@ -131,8 +131,9 @@ def caption(g, stamp, engine):
             'Every recorded game, replayed on PufferHack and on stock NLE (3.6.6 and 3.6.7, every verifier mode): **identical** '
             'at every key; a **stock bug** where the game reaches a memory bug in stock that PufferHack does not copy '
             '(`DEVIATIONS.md`), from there differing exactly as `verify/expected.tsv` pins; or a **stock crash**. Each corpus is '
-            f'replayed in every mode the verifier has, {sum(t["runs"] for t in g.values())} runs in all, and every run passes'
-            + (' (the digest id is not yet re-pinned)' if unpinned else '') + '. Speed: `bench/stock.tsv`, without PGO. '
+            f'replayed in every mode the verifier has, {sum(t["runs"] for t in g.values())} passes in all, and every pass gives its '
+            'expected result' + (' (the fingerprint definition is not yet re-pinned)' if unpinned else '')
+            + '. Speed: `bench/stock.tsv`, without PGO. '
             f'Engine `{engine}` at {commit}, checked {time.strftime("%Y-%m-%d", time.gmtime(stamp))} '
             '(`verify/chart.py`).')
 
