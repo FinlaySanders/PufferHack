@@ -5315,7 +5315,7 @@ void
 makewish()
 {
     char buf[BUFSZ] = DUMMY;
-    char promptbuf[BUFSZ], asked[BUFSZ];
+    char promptbuf[BUFSZ];
     struct obj *otmp, nothing;
     int tries = 0;
 
@@ -5343,7 +5343,6 @@ makewish()
      *  has been denied.  Wishing for "nothing" requires a separate
      *  value to remain distinct.
      */
-    Strcpy(asked, buf);
     otmp = readobjnam(buf, &nothing);
     if (!otmp) {
         pline("Nothing fitting that description exists in the game.");
@@ -5353,7 +5352,6 @@ makewish()
         otmp = readobjnam((char *) 0, (struct obj *) 0);
         if (!otmp)
             return; /* for safety; should never happen */
-        tries = -1; /* a random object, not the one named */
     } else if (otmp == &nothing) {
         /* explicitly wished for "nothing", presumably attempting
            to retain wishless conduct */
@@ -5362,10 +5360,6 @@ makewish()
 
     /* KMH, conduct */
     u.uconduct.wishes++;
-    /* PufferHack (DEVIATIONS X-wishknown): the player typed this type's name and got it, so it is known */
-    if (otmp != &zeroobj && tries >= 0 && !objects[otmp->otyp].oc_name_known
-        && OBJ_NAME(objects[otmp->otyp]) && strstri(asked, OBJ_NAME(objects[otmp->otyp])))
-        discover_object(otmp->otyp, TRUE, FALSE);
 
     if (otmp != &zeroobj) {
         const char

@@ -87,8 +87,7 @@ typedef struct nle_observation {
     unsigned char *tty_cursor;          /* Size 2 */
     int *misc;                          /* Size NLE_MISC_SIZE */
     /* Per-slot identification-gated item state, mirroring what doname
-       displays: [buc, spe, quan, eroded, eroded2, flags, typeknown, wandtag] (wandtag: an unidentified seen wand's
-       engrave-test tag, 0 none, 1 sleep or death, 2 teleportation/cancellation/make invisible, 3 ... or cold).
+       displays: [buc, spe, quan, eroded, eroded2, flags, typeknown, 0 (unused)].
        Size NLE_INVENTORY_SIZE * NLE_INV_STATE_FIELDS. */
     signed char *inv_state;
     /* Discovered-type channel: per slot, the TRUE (unshuffled) object glyph

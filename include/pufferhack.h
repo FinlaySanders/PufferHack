@@ -143,7 +143,7 @@ int ph_inside_shop(ph_game *game);
 int ph_terrain_underfoot(ph_game *game);
 /* the model's token for the object shown at map cell (x, y): an unidentified shuffled-class type (helmets, cloaks, gloves,
    boots, rings, amulets, potions, scrolls, spellbooks, wands) is 5977 + the index of the appearance it wears; any other
-   object its exported glyph; -1 none. Inventory: inv_state byte 7 is a wand's engrave-test tag (0 none, 1..3) */
+   object its exported glyph; -1 none */
 int ph_app_token(ph_game *game, int x, int y);
 int ph_container_at(ph_game *game);
 int ph_food_underfoot(ph_game *game);
@@ -156,7 +156,6 @@ int ph_cast_blocked(ph_game *game);
 int ph_intrinsics(ph_game *game);
 int ph_known_props(ph_game *game); /* 32 bits: intrinsics + extrinsics whose source is identified (nle.c) */
 long ph_moves_used(ph_game *game); /* moves the hero has spent: unchanged across a command = refused or cancelled */
-void ph_set_id_pref(ph_game *game, int letter); /* the item the next identify menu picks first (0 none) */
 void ph_route_info(ph_game *game, int *mines_fork, int *minetown); /* Mines branch depth, Minetown depth */
 int ph_special_level(ph_game *game); /* bits: 1 Medusa 2 Castle 4 Sokoban 8 Mines 16 Valley 32 Gehennom 64 Minetown */
 void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignment);

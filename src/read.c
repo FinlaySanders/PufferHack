@@ -739,7 +739,7 @@ int obj_id;
     if (objects[obj_id].oc_uname) {
         free((genericptr_t) objects[obj_id].oc_uname);
         objects[obj_id].oc_uname = 0;
-        nle_inv_memo_reset(); /* PufferHack: the inventory export's engrave-test tag byte */
+        nle_inv_memo_reset(); /* PufferHack: the inventory export's text (the type's name went) */
     }
     undiscover_object(obj_id); /* after clearing oc_name_known */
 

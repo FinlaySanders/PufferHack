@@ -17,14 +17,6 @@ The public API:
   `ph_special_level` bit 64 marks Minetown and nowhere else.
 - `kprops.c`: `ph_known_props`: intrinsics plus the extrinsics whose source the player can name (an identified worn item
   or a seen artifact); an unidentified ring's or boots' property stays hidden.
-- `idpref.c`: `ph_set_id_pref`: a read identify scroll identifies the chosen item first, as a player picking it in the
-  menu.
-- `engrid.c`: engrave-testing (DEVIATIONS X-engraveid): a message only one wand type gives identifies it; a shared message
-  names the type with its candidates and identifies it once the other candidates are known.
-- `wishid.c`: a wish identifies the type the player named and got (DEVIATIONS X-wishknown); a type the player did not name
-  stays unidentified (a random or appearance wish, the Amulet of Yendor turned into a fake).
-- `tried.c`: inventory name tags (`inv_state` byte 7): a type named after a use that did not identify it ("Call a ...
-  potion:" answered "tried") reads 4; an unnamed unknown type 0.
 - `ckpt_diff.c`: `ph_ckpt_diff` finds no difference between two saves of one moment, nor between a checkpoint and a fresh
   game that loaded it and saved again, and finds one a key later. The count it returns equals the differences it
   reports, both ways round, and a checkpoint cut short is refused. The loaded game then plays 200 keys as the original

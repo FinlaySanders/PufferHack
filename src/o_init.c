@@ -454,8 +454,6 @@ boolean credit_hero;
             nle_discovery_one(oindx); /* the mirror changes in this one entry */
             if (credit_hero)
                 exercise(A_WIS, TRUE);
-            if (object_defaults[oindx].oc_class == WAND_CLASS)
-                engr_deduce_recheck(); /* PufferHack X-engraveid */
         }
         /* moves==1L => initial inventory, gameover => final disclosure */
         if (moves > 1L && !program_state.gameover) {
