@@ -4,8 +4,28 @@
    glyph behaviours (stock-diff src/state_dump.c sd_obs_emulate, with the gem-twin fix): the emulated copies are digested, never
    written back into stock's buffers. */
 #define PHD_STOCK 1
+static int nle_name_tag(int otyp); /* the digest's inv_state byte 7, from stock's state (below) */
 #include "appearance_canon.h" /* ahead of the digest: its probe section prices unidentified objects by appearance */
 #include PHD_SRC
+
+/* inv_state byte 7 from stock's state, as the fork's engrave.c nle_name_tag: a named unidentified type is 4, a wand named with
+   one of the engrave-test tags (engrave.c engr_tags; X-engraveid) 1..3 */
+static const char *const sd_engr_tags[] = { "sleep or death", "teleportation, cancellation or make invisible",
+                                            "teleportation, cancellation, make invisible or cold" };
+
+static int
+nle_name_tag(int otyp)
+{
+    int t;
+
+    if (!objects[otyp].oc_uname)
+        return 0;
+    if (objects[otyp].oc_class == WAND_CLASS)
+        for (t = 0; t < 3; t++)
+            if (!strcmp(objects[otyp].oc_uname, sd_engr_tags[t]))
+                return 1 + t;
+    return 4;
+}
 
 static int sd_shuffled(int glyph, int true_glyphs)
 {
