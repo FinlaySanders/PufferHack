@@ -133,9 +133,9 @@ int wseg_count;
         nh_wmask_sync(wnum);
         nh_any_worm = 1; /* mb */
         seg->nseg = (struct wseg *) 0;
-        seg->wx = worm->mx;
-        seg->wy = worm->my;
     }
+    seg->wx = worm->mx;
+    seg->wy = worm->my;
     wgrowtime[wnum] = 0L;
 }
 
@@ -581,18 +581,21 @@ struct monst *worm, *oldworm;
     /*  if (!mtmp->wormno) return;  bullet proofing */
 
     while (curr != wheads[worm->wormno]) {
-        xchar x = curr->wx;
-        xchar y = curr->wy;
+        xchar x = curr->wx, y = curr->wy;
+        struct monst *mtmp = m_at(x, y);
 
-        if (oldworm) {
-            if (m_at(x,y) == oldworm)
-                remove_monster(x, y);
-            else
-                impossible("placing worm seg <%i,%i> over another mon", x, y);
-        }
+        if (oldworm && mtmp == oldworm)
+            remove_monster(x, y);
+        else if (mtmp)
+            impossible("placing worm seg <%d,%d> over another mon", x, y);
+        else if (oldworm)
+            impossible("replacing worm seg <%d,%d> on empty spot", x, y);
+
         place_worm_seg(worm, x, y);
         curr = curr->nseg;
     }
+    /* head segment is co-located with worm itself so not placed on the map */
+    curr->wx = worm->mx, curr->wy = worm->my;
 }
 
 void
@@ -670,6 +673,24 @@ xchar x, y;
         impossible("place_worm_tail_randomly: wormno is set without a tail!");
         return;
     }
+    if (wtails[wnum] == wheads[wnum]) {
+        /* single segment, co-located with worm;
+           should either have same coordinates or have seg->wx==0
+           to indicate that it is not currently on the map */
+        if (curr->wx && (curr->wx != worm->mx || curr->wy != worm->my)) {
+            impossible(
+         "place_worm_tail_randomly: tail segment at <%d,%d>, worm at <%d,%d>",
+                       curr->wx, curr->wy, worm->mx, worm->my);
+            if (m_at(curr->wx, curr->wy) == worm)
+                remove_monster(curr->wx, curr->wy);
+        }
+        curr->wx = worm->mx, curr->wy = worm->my;
+        return;
+    }
+    /* remove head segment from map in case we end up calling toss_wsegs();
+       if it doesn't get tossed, it will become the final tail segment and
+       get new coordinates */
+    wheads[wnum]->wx = wheads[wnum]->wy = 0;
 
     wheads[wnum] = new_tail = curr;
     nh_wmask_sync(wnum);

@@ -263,8 +263,9 @@ typedef struct sortloot_item Loot;
 #define MM_EDOG     0x01000 /* add edog structure */
 #define MM_ASLEEP   0x02000 /* monsters should be generated asleep */
 #define MM_NOGRP    0x04000 /* suppress creation of monster groups */
+#define MM_NOTAIL   0x08000 /* if a long worm, don't give it a tail */
 /* if more MM_ flag masks are added, skip or renumber the GP_ one(s) */
-#define GP_ALLOW_XY 0x08000 /* [actually used by enexto() to decide whether
+#define GP_ALLOW_XY 0x10000 /* [actually used by enexto() to decide whether
                              * to make an extra call to goodpos()]          */
 
 /* flags for make_corpse() and mkcorpstat() */
