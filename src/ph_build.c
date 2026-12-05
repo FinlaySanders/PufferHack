@@ -612,6 +612,10 @@ bitem(char *rest)
         for (up = box; up; up = up->where == OBJ_CONTAINED ? up->ocontainer : 0)
             holding |= up->otyp == BAG_OF_HOLDING;
         if (!box || !Is_container(box) || box->otyp == BAG_OF_TRICKS || (holding && bblows(otmp))
+            /* as pickup.c in_container: these "cannot be confined in such trappings" (a buried container rotting
+               away would bury its contents forever: rot_organic loops on the one that resists) */
+            || otmp->otyp == AMULET_OF_YENDOR || otmp->otyp == CANDELABRUM_OF_INVOCATION
+            || otmp->otyp == BELL_OF_OPENING || otmp->otyp == SPE_BOOK_OF_THE_DEAD
             || (fl & ~(BW_UNID | BW_NOBUC | BW_NOENCH | BW_EATEN | BW_RKNOWN | BW_KNOWN))) {
             obfree(otmp, (struct obj *) 0);
             return BERR("item in=%c %s: no such container, or it cannot hold that", in, p);
