@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """status.py RUNDIR [--write]: the README's status chart, docs/status.svg, from a certification (RUNDIR/NAME/summary.json for
 each run of `certify.sh quick RUNDIR` and `full`) and the stock timing (bench/stock.tsv). --write also rewrites the README's
-status block. A game counts once per corpus over every run of it: identical in all of them, pinned (it differs exactly as
-known.tsv lists in at least one), aborted on both sides as stock/aborts.tsv lists, or unexplained."""
+status block. A game counts once per corpus over every run of it: identical in all of them, a stock bug (it differs exactly
+as known.tsv lists in at least one), a stock crash (aborted as stock/aborts.tsv lists), or unexplained."""
 import json
 import os
 import re
@@ -15,6 +15,10 @@ CORPORA = (('ci', 'coverage, fuzzing, scenarios'), ('reach', 'quests, Sokoban, t
            ('trained', "a trained agent's games"), ('regress', 'fixed bugs, seeding, checkpoints'))
 SPEED = (('PufferHack', 'pufferhack', '#2da44e'), ('stock', 'stock', '#d4a72c'), ('NLE as it ships', 'nle', '#7d8590'))
 GREEN, AMBER, GREY, RED, DIM = '#2da44e', '#d4a72c', '#7d8590', '#e05555', '#7d8590'
+WORKLOADS = (('young', 'early game'), ('mature', 'late game'))
+# known.tsv classes that are no stock bug: D5 games differ only because default mode cannot give stock the log's options, and
+# are identical in bind-all mode, where both sides keep them
+OPTION_ONLY = {'D5'}
 
 
 def group(run):
@@ -22,9 +26,14 @@ def group(run):
 
 
 def tally(rundir):
-    g = {c: {'games': set(), 'pinned': set(), 'crash': set(), 'bad': set(), 'runs': 0, 'ok': 0, 'unpinned': 0, 'keys': 0}
+    g = {c: {'games': set(), 'bug': set(), 'crash': set(), 'bad': set(), 'runs': 0, 'ok': 0, 'unpinned': 0, 'keys': 0}
          for c, _ in CORPORA}
     stamp, engine = 0, None
+    cls = {}
+    for l in open(os.path.join(ROOT, 'verify', 'known.tsv')):
+        f = l.rstrip('\n').split('\t')
+        if len(f) == 4 and not l.startswith('#'):
+            cls[f[1]] = f[2]
     for run in sorted(os.listdir(rundir)):
         d = os.path.join(rundir, run)
         sj, st = os.path.join(d, 'summary.json'), os.path.join(d, 'summary.txt')
@@ -45,7 +54,7 @@ def tally(rundir):
             f = l.rstrip('\n').split('\t')
             if len(f) > 1:
                 t['games'].add(f[1])
-        t['pinned'] |= set(s['known_differ'])
+        t['bug'] |= {n for n in s['known_differ'] if cls.get(n) not in OPTION_ONLY}
         t['crash'] |= set(s['aborted_both'])
         t['bad'] |= set(s['differ_games']) | set(s['rerun_differs_engine']) | set(s['fresh_differs_games'])
         t['keys'] = max(t['keys'], s['keys_logged'])
@@ -62,11 +71,11 @@ def speed():
         f = l.rstrip('\n').split('\t')
         if f[1] == '37':
             rows.append((f[0], dict(zip(('pufferhack', 'pufferhack_pgo', 'stock', 'nle'), map(int, f[2:])))))
-    return rows
+    return [(name, v) for w, name in WORKLOADS for k, v in rows if k == w]
 
 
 def svg(g, sp):
-    W, CW, LH, BAR = 112, 7.826, 19, 50
+    W, CW, LH, BAR = 112, 7.826, 19, 40
     X = lambda c: f'{8 + c * CW:.1f}'  # noqa: E731
     Y = lambda r: f'{8 + r * LH + 13.5:.1f}'  # noqa: E731
     present = [(c, desc) for c, desc in CORPORA if g[c]['runs']]
@@ -84,25 +93,25 @@ def svg(g, sp):
         a = (f' fill="{fill}"' if fill else '') + (' text-anchor="end"' if end else '') + (' font-weight="bold"' if bold else '')
         out.append(f'<text x="{X(c)}" y="{Y(r)}"{a}>{s.replace("&", "&amp;").replace("<", "&lt;")}</text>')
 
-    cols = ((53, 'games', None), (65, 'identical', GREEN), (83, 'known difference', AMBER), (95, 'both crash', GREY),
-            (109, 'runs', None))
-    text(2, 1, 'Same game, after every key', bold=True)
+    cols = ((53, 'games', None), (65, 'identical', GREEN), (77, 'stock bug', AMBER), (92, 'stock crashes', GREY),
+            (109, 'runs passed', None))
+    text(2, 1, 'Same game as stock, checked at every key', bold=True)
     for c, name, col in cols:
         text(c, 1, name, col or DIM, end=True)
     unpinned = False
     for i, (c, desc) in enumerate(present):
         t, r = g[c], 2 + i
         n = len(t['games'])
-        other = t['pinned'] | t['crash'] | t['bad']
+        other = t['bug'] | t['crash'] | t['bad']
         text(2, r, c)
         text(11, r, desc, DIM)
         text(53, r, f'{n:,}', end=True)
         text(65, r, f'{n - len(other):,}', GREEN, end=True)
-        text(83, r, f'{len(t["pinned"] - t["crash"]):,}', AMBER, end=True)
-        text(95, r, f'{len(t["crash"]):,}', GREY, end=True)
+        text(77, r, f'{len(t["bug"] - t["crash"]):,}', AMBER, end=True)
+        text(92, r, f'{len(t["crash"]):,}', GREY, end=True)
         star = '*' if t['unpinned'] else ''
         unpinned |= bool(star)
-        text(109, r, f'{t["ok"]}/{t["runs"]} pass{star}', GREEN if t['ok'] == t['runs'] and not t['bad'] else RED, end=True)
+        text(109, r, f'{t["ok"]}/{t["runs"]}{star}', GREEN if t['ok'] == t['runs'] and not t['bad'] else RED, end=True)
     r = 2 + len(present)
     bad = sum(len(g[c]['bad']) for c, _ in present)
     if bad:
@@ -110,19 +119,19 @@ def svg(g, sp):
     if unpinned:
         text(109, r, '* digest id not yet re-pinned', DIM, end=True)
     r += 2
-    text(2, r, 'Keys per second, 8 P-cores, 37 games per core', bold=True)
-    text(109, r, 'faster', DIM, end=True)
+    text(2, r, 'Speed at 37 games per core on 8 P-cores', bold=True)
     r += 1
     for wl, v in sp:
         top = max(v[k] for _, k, _ in SPEED)
         for j, (name, k, col) in enumerate(SPEED):
             if j == 0:
                 text(2, r, wl)
-            text(11, r, name, DIM)
-            out.append(f'<rect x="{X(28)}" y="{8 + r * LH + 3.5:.1f}" width="{BAR * CW * v[k] / top:.1f}" height="12" fill="{col}"/>')
-            text(28 + BAR + 12, r, f'{v[k]:,}', end=True)
+            text(14, r, name, DIM)
+            out.append(f'<rect x="{X(31)}" y="{8 + r * LH + 3.5:.1f}" width="{BAR * CW * v[k] / top:.1f}" height="12" fill="{col}"/>')
+            text(83, r, f'{v[k]:,}', end=True)
+            text(84, r, 'keys/s', DIM)
             if j:
-                text(109, r, f'{v["pufferhack"] / v[k]:.1f}x', end=True)
+                text(109, r, f'{v["pufferhack"] / v[k]:.1f}x slower', end=True)
             r += 1
         r += 1
     return '\n'.join(out + ['</svg>']) + '\n'
@@ -132,9 +141,9 @@ def caption(g, stamp, engine):
     commit = subprocess.run(['git', '-C', ROOT, 'log', '-1', '--format=%h'], capture_output=True, text=True).stdout.strip()
     return ('![status](docs/status.svg)\n\n'
             'Every recorded game, replayed on PufferHack and on stock NLE (3.6.6 and 3.6.7, every verifier mode): **identical** '
-            'at every key, a **known difference** pinned in `verify/known.tsv` (almost all a stock memory bug PufferHack fixes), '
-            'or **both crash** where stock itself crashes. **Runs**: verifier runs that gave their expected result. Speed: '
-            '`bench/stock.tsv`, without PGO. '
+            'at every key; a **stock bug** where the game reaches a memory bug in stock that PufferHack does not copy '
+            '(`DEVIATIONS.md`), from there differing exactly as `verify/known.tsv` pins; or a **stock crash**. **Runs passed**: '
+            'verifier runs that gave their expected result. Speed: `bench/stock.tsv`, without PGO. '
             f'Engine `{engine}` at {commit}, checked {time.strftime("%Y-%m-%d", time.gmtime(stamp))} '
             '(`verify/tools/status.py`).')
 
