@@ -17,9 +17,9 @@ kn = {}
 if kf and os.path.exists(kf):
     for l in open(kf):
         f = l.rstrip('\n').split('\t')
-        if len(f) == 4 and f[0] == mode and not l.startswith('#'): kn[f[1]] = (f[2], f[3])
-known = [(n, kn[n][0]) for n, r in diff if n in kn and kn[n][1] == r]
-diff = [(n, r) for n, r in diff if not (n in kn and kn[n][1] == r)]
+        if len(f) == 4 and f[0] == mode and not l.startswith('#'): kn.setdefault(f[1], {})[f[3]] = f[2]  # a game may list a line per variant
+known = [(n, kn[n][r]) for n, r in diff if n in kn and r in kn[n]]
+diff = [(n, r) for n, r in diff if not (n in kn and r in kn[n])]
 gone = sorted(n for n in kn if n in ident)
 exp = sorted(l.split('\t')[0] for l in open(ab) if l.strip() and not l.startswith('#') and l.split('\t')[0] in names) if os.path.exists(ab) else []
 rd = [l.split()[:3] for l in open(os.path.join(out, 'divergences.txt')) if ' RERUN_DIFFERS ' in l]

@@ -480,6 +480,11 @@ static void phd_probes(const struct phd_statics *st, struct phd_probe *p)
               | (HShock_resistance ? 16 : 0) | (HTelepat ? 32 : 0) | (HSee_invisible ? 64 : 0) | (HFast ? 128 : 0);
     p->spec = (Is_medusa_level(&u.uz) ? 1 : 0) | (Is_stronghold(&u.uz) ? 2 : 0) | (In_sokoban(&u.uz) ? 4 : 0)
               | (In_mines(&u.uz) ? 8 : 0) | (Is_valley(&u.uz) ? 16 : 0) | (In_hell(&u.uz) ? 32 : 0);
+    {
+        s_level *mt = find_level("minetn");
+        if (mt && on_level(&u.uz, &mt->dlevel))
+            p->spec |= 64; /* Minetown, as nle_special_level */
+    }
     for (int i = 0; i < NUMMONS; i++)
         p->vanq += (int) mvitals[i].died;
     p->sprot = (int) u.uspellprot;
