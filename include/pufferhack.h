@@ -148,6 +148,7 @@ int ph_app_token(ph_game *game, int x, int y);
 int ph_container_at(ph_game *game);
 int ph_food_underfoot(ph_game *game);
 int ph_discoveries(ph_game *game);
+int ph_type_known(ph_game *game, int otyp); /* 1 once the game has identified type otyp (the discoveries list) */
 int ph_peaceful_at(ph_game *game, int x, int y);
 int ph_lnc_bits(ph_game *game);
 void ph_weight(ph_game *game, int *carried, int *capacity);

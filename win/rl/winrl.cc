@@ -965,7 +965,7 @@ NetHackRL::inv_export_item(nle_obs *obs, struct obj *otmp, int i)
                                    | ((erodible & (int) otmp->rknown & (int) otmp->oerodeproof) << 6));
         }
         st[6] = (signed char) nk;
-        st[7] = 0;
+        st[7] = (signed char) ((otmp->dknown && !nkn && objects[otmp->otyp].oc_uname) ? 4 : 0); /* "called ..." shown */
     }
     if (i < NLE_INVENTORY_SIZE && obs->inv_true_glyphs) {
         int tm = -nk; /* v2.3d: select without a branch */

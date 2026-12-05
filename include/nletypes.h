@@ -87,7 +87,8 @@ typedef struct nle_observation {
     unsigned char *tty_cursor;          /* Size 2 */
     int *misc;                          /* Size NLE_MISC_SIZE */
     /* Per-slot identification-gated item state, mirroring what doname
-       displays: [buc, spe, quan, eroded, eroded2, flags, typeknown, 0 (unused)].
+       displays: [buc, spe, quan, eroded, eroded2, flags, typeknown, named] (named: 4 when an unidentified seen type
+       carries a name the player gave it, "called ...", else 0).
        Size NLE_INVENTORY_SIZE * NLE_INV_STATE_FIELDS. */
     signed char *inv_state;
     /* Discovered-type channel: per slot, the TRUE (unshuffled) object glyph

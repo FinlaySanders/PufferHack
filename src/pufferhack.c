@@ -13,6 +13,7 @@ int nle_app_token(nle_ctx_t *, int, int);
 int nle_container_at(nle_ctx_t *);
 int nle_food_underfoot(nle_ctx_t *);
 int nle_discoveries(nle_ctx_t *);
+int nle_type_known(nle_ctx_t *, int);
 int nle_peaceful_at(nle_ctx_t *, int, int);
 int nle_lnc_bits(nle_ctx_t *);
 void nle_weight(nle_ctx_t *, int *, int *);
@@ -196,6 +197,7 @@ int ph_app_token(ph_game *game, int x, int y) { return nle_app_token(G(game), x,
 int ph_container_at(ph_game *game) { return nle_container_at(G(game)); }
 int ph_food_underfoot(ph_game *game) { return nle_food_underfoot(G(game)); }
 int ph_discoveries(ph_game *game) { return nle_discoveries(G(game)); }
+int ph_type_known(ph_game *game, int otyp) { return nle_type_known(G(game), otyp); }
 int ph_peaceful_at(ph_game *game, int x, int y) { return nle_peaceful_at(G(game), x, y); }
 int ph_lnc_bits(ph_game *game) { return nle_lnc_bits(G(game)); }
 void ph_weight(ph_game *game, int *carried, int *capacity) { nle_weight(G(game), carried, capacity); }

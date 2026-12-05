@@ -1491,6 +1491,21 @@ nle_discoveries(nle_ctx_t *nle)
     return n;
 }
 
+/* Whether the game has identified object type otyp (it is on the discoveries list a player can view). Reads only; no RNG. */
+int
+nle_type_known(nle_ctx_t *nle, int otyp)
+{
+    struct nh_ctx *saved = nh_cur;
+    int k;
+
+    if (otyp <= 0 || otyp >= NUM_OBJECTS)
+        return 0;
+    nh_cur = (struct nh_ctx *) nle->nh;
+    k = nle_ocg_known(otyp) ? 1 : 0;
+    nh_cur = saved;
+    return k;
+}
+
 /* Post-newgame identity: the engine's PICK_RANDOM choices (challenge
    protocol). Reads flags.init*, set by role_init for random specs. */
 void
