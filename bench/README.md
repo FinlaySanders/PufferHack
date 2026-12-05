@@ -1,5 +1,26 @@
 # bench: engine throughput
 
+## Against stock
+
+`stock.tsv` holds the one timing against stock NLE 0.9.0 (2026-11-10, method in its header), from which the README's speed
+rows are drawn. Over 1, 37 and 128 games per core, stock was faster nowhere: the closest is one game per core on young games,
+where PufferHack is 3.9x faster. Where the speed comes from:
+- **One copy of the code for every game.** NetHack keeps its game in global variables, so NLE loads a fresh copy of the
+  library for every game: 37 games on a core run 37 copies of 3 MB of code. PufferHack moves every global into a per-game
+  context (`struct nh_ctx`, `include/nh_ctx_gen.h`) and steps all the games of a process on one copy, each in its own
+  coroutine. In that timing, sharing the code alone made stock 1.6-3.4x faster.
+- **Faster hot paths that play the same game.** Monster turns are 45% of young play and 69% of mature play. Far monsters
+  take a data-oriented fast path (`dochug_fast`) that makes the same random draws in the same order. Small allocations come
+  from a size-class pool (`src/nh_pool.c`), random numbers from a buffer refilled 256 at a time, and vision and other derived
+  state from caches that the check build audits.
+- **Only the observations asked for.** Between keys the trainer's partial fill exports the program state, the misc flags and
+  the message; the full buffers only when asked.
+- **Profile-guided builds.** `make pgo`, below.
+
+`docs/SUBSYSTEMS.md` breaks a key's cost down by subsystem and says what a faster version of each must keep.
+
+## phbench
+
 `phbench` times the engine the way a vector env drives it. Each worker is pinned to one CPU and holds G games. It steps
 them round-robin, one key per game in turn, and only keys inside each game's window are timed. The games are recorded
 trained-policy games from the verify corpora, so every run plays the same keys.
