@@ -132,9 +132,28 @@ install: all
 clean:
 	rm -rf $(BUILD)
 
-# the stock differential's tools and the stock reference (cmake and the NLE 0.9.0 sdist): verify/README.md
-verify: all
-	$(MAKE) -C verify all stock
+# the verifier (verify/README.md): compare, the stock references (verify/run.sh stock: NLE 0.9.0 for NetHack 3.6.6, NLE 1.3.0
+# for 3.6.7, from their sdists with cmake) and the stock side of the fingerprint for each, src/ph_digest.c built against that
+# reference's headers and linked to it
+V = verify/build
+VFLAGS = -O2 -g -march=x86-64-v3 -Wall -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include
+STOCKDEFS = -DDEFAULT_WINDOW_SYS='"rl"' -DDLB -DGCC_WARN -DHACKDIR='"/nonexistent"' -DNOCLIPPING -DNOCWD_ASSUMPTIONS -DNOMAIL \
+  -DNOTPARMDECL -DNLE_ALLOW_SEEDING -DNLE_USE_TILES -DPHD_STOCK -DPHD_SRC_SHA_C=0x$(PHD_SHA_C)ULL -DPHD_SRC_SHA_H=0x$(PHD_SHA_H)ULL
+verify: all $(V)/compare $(V)/stock366.so $(V)/stock367.so
+$(V)/compare: verify/compare.c verify/keys.h include/ph_digest.h include/nletypes.h
+	@mkdir -p $(V)
+	$(CC) $(VFLAGS) -rdynamic -o $@ $< -ldl
+$(V)/stock366.so: src/ph_digest.c include/ph_digest.h $(GEN) $(V)/stock/ref/libnethack.so
+	$(CC) -O2 -g -march=x86-64-v3 -fPIC -shared $(STOCKDEFS) -I$(V)/stock/src/nle-0.9.0/include -I$(V)/stock/cmake/include \
+	  -I$(BUILD)/include -Iinclude -Wno-deprecated-declarations -o $@ src/ph_digest.c -L$(V)/stock/ref -l:libnethack.so
+$(V)/stock367.so: src/ph_digest.c include/ph_digest.h $(GEN) $(V)/stock367/ref/libnethack.so
+	$(CC) -O2 -g -march=x86-64-v3 -fPIC -shared $(STOCKDEFS) -I$(V)/stock367/src/nle-1.3.0/include \
+	  -I$(V)/stock367/cmake/include -Isrc/third_party/fcontext/include -I$(BUILD)/include -Iinclude -Wno-deprecated-declarations \
+	  -o $@ src/ph_digest.c -L$(V)/stock367/ref -l:libnethack.so
+$(V)/stock/ref/libnethack.so:
+	verify/run.sh stock 366
+$(V)/stock367/ref/libnethack.so:
+	verify/run.sh stock 367
 
 # the check build: every cache audited against stock's state after every key (src/ph_shadow.c), in build/shadow/
 shadow:
@@ -149,18 +168,18 @@ bench: all bench/phbench
 # a profile-guided library in build/pgo/, trained on the recorded games in bench/pgo-train.tar.gz (bench/pgo.sh)
 pgo: bench/phbench
 	bash bench/pgo.sh
-bench/phbench: bench/phbench.c include/pufferhack.h verify/src/keylog.h
+bench/phbench: bench/phbench.c include/pufferhack.h verify/keys.h
 	$(CC) -O2 -march=x86-64-v3 -Wall -Wno-unused-function -Wno-format-truncation -Iinclude -o $@ $< -ldl -lpthread
 
 -include $(OBJS:.o=.d)
 
 # make test: every test in tests/ (tests/README.md), built against the library and run by tests/run.sh
 TESTS = smoke build kitkeep movesused kprops floor route badoptions teardown caches latebind ckptopts ckpt_save \
-  ckpt_history ckpt_diff config keylog stopped
-TFLAGS = -O1 -Wall -Wextra -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify/src \
+  ckpt_history ckpt_diff config keylog stopped seedapi
+TFLAGS = -O1 -Wall -Wextra -Wno-unused-function -Wno-format-truncation -Iinclude -Isrc/third_party/fcontext/include -Iverify \
   -Itests
 
-$(BUILD)/test/%: tests/%.c $(BUILD)/libpufferhack.so $(HDRS) tests/engine.h $(wildcard verify/src/*.h)
+$(BUILD)/test/%: tests/%.c $(BUILD)/libpufferhack.so $(HDRS) tests/engine.h verify/keys.h
 	@mkdir -p $(@D)
 	$(CC) $(TFLAGS) -o $@ $< -L$(BUILD) -lpufferhack -Wl,-rpath,$(abspath $(BUILD))
 

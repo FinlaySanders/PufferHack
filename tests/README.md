@@ -29,7 +29,7 @@ The public API:
 - `keylog.c`: games played as the trainer plays them (its options and bindings, partial fills with a refresh after every
   key), each logged with `include/ph_keylog.h`; every log reads back as the verifier reads it. The logs stay in
   `build/test/keylog.d` (NetHack 3.6.6) and `build/test/keylog367.d` (3.6.7), for
-  `verify/certify_run.sh build/test/keylog.d build`.
+  `verify/run.sh pass build LIST --partial --probes --bind-all --status-ref` (LIST: the logs, one per line).
 
 The engine:
 - `badoptions.c`: options NetHack rejects play as stock does (config error, then the game) instead of crashing.
@@ -44,3 +44,5 @@ The engine:
 - `ckptopts.c`: a checkpoint loads only into a game started with the same options.
 - `ckpt_save.c`: saving a checkpoint leaves the saving game unchanged.
 - `ckpt_history.c`: a loaded game shows the saving game's `^P` message history.
+- `seedapi.c`: the seeding API, several games in one process: `ph_get_seed` and `ph_set_seed` act on the game passed in,
+  from any thread, and lgen reseeds only a game started with it (NLE 0.9.0's streams otherwise).

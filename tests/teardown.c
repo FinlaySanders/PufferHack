@@ -3,7 +3,7 @@
    match 0 pending ..."), which reaches the terminal once the window port is closed */
 #include <stdlib.h>
 #include "engine.h"
-#include "keylog.h"
+#include "keys.h"
 
 static keylog_t K;
 static struct hackdir H;

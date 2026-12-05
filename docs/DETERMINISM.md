@@ -114,4 +114,4 @@ of 10,512 harness games; that hunk no longer mirrors the engine.
   corpus, check which class the divergence falls into: message-only flicker that realigns is a time-like leak; init or
   level differences are a generation-order leak; per-build differences are evaluation order.
 - **Any new engine behaviour that differs from stock goes into `DEVIATIONS.md`** with its reach and reason, and, if the
-  verifier must emulate it on the stock side, into `verify/src/phd_stock.c`.
+  verifier must emulate it on the stock side, into the stock side of `src/ph_digest.c`.

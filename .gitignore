@@ -3,10 +3,8 @@ build/
 *.a
 *.so
 /verify/build/
-/verify/corpora/data/
+/verify/data/
 /verify/runs/
-/verify/stock/build/
-/verify/stock/build367/
 /bench/phbench
 /bench/young.tsv
 /bench/mature.tsv

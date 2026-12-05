@@ -27,7 +27,7 @@ trained-policy games from the verify corpora, so every run plays the same keys.
 
 ```
 make bench                      # the library and bench/phbench
-verify/corpora/fetch.sh         # the trained-policy corpus (the workloads come from it)
+verify/run.sh fetch trained      # the trained-policy corpus (the workloads come from it)
 bench/lists.sh                  # bench/young.tsv and bench/mature.tsv
 bench/phbench bench/mature.tsv --lib build --games-per-core 37
 ```

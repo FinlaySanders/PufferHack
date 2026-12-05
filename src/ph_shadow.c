@@ -13,7 +13,7 @@ extern struct engr *ph_shadow_engr_walk(int, int);
 extern int ph_shadow_track_count(int, int);
 extern struct trap *nh_trap_walk_ext(int, int);
 
-/* the verifier sees exit status 86 at the key; the message goes to stderr (phv keeps it with PHV_STDERR=1) and, with
+/* the verifier sees exit status 86 at the key; the message goes to stderr (compare keeps it with COMPARE_STDERR=1) and, with
    PH_SHADOW_LOG=FILE, to FILE */
 static void __attribute__((noreturn, cold))
 ph_shadow_fail(const char *cache, int x, int y, long have, long want)

@@ -2,10 +2,10 @@
 
 PufferHack aims to play exactly the game of untouched stock NLE 0.9.0 (NetHack 3.6.6) built with gcc, plus NetHack 3.7's
 `attknum = 0` fix in `hitum_cleave`; a game started with `version = 367` plays NLE 1.3.0's NetHack 3.6.7 the same way
-(`verify/README.md`, "NetHack 3.6.7"). This file lists every known difference, from a line-by-line audit of the fork's
+(`verify/README.md`, "The stock reference"). This file lists every known difference, from a line-by-line audit of the fork's
 34K changed lines against stock, an execution diff of all setup state, about 6,000 wizard-mode games reaching every special
 level, quest and endgame, and a coverage map of which changed lines the certified corpora execute (87.8%). `verify/` checks
-a build against stock; its corpora pass with the expected outcomes in `verify/known.tsv` and `verify/stock/aborts.tsv`.
+a build against stock; its corpora pass with the expected outcomes in `verify/expected.tsv`.
 
 Severity: **major** = the game played can differ (random draws, state, key consumption) or the engine crashes where stock plays;
 **minor** = only observations, messages, files or resources differ; **info** = no observable difference.

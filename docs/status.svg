@@ -27,8 +27,8 @@
 <text x="861.0" y="116.5" fill="#7d8590" text-anchor="end">0</text>
 <text x="23.7" y="135.5">regress</text>
 <text x="117.6" y="135.5" fill="#7d8590">fixed bugs, seeding, checkpoints</text>
-<text x="532.3" y="135.5" text-anchor="end">78</text>
-<text x="649.7" y="135.5" fill="#2da44e" text-anchor="end">77</text>
+<text x="532.3" y="135.5" text-anchor="end">82</text>
+<text x="649.7" y="135.5" fill="#2da44e" text-anchor="end">81</text>
 <text x="759.3" y="135.5" fill="#d4a72c" text-anchor="end">1</text>
 <text x="861.0" y="135.5" fill="#7d8590" text-anchor="end">0</text>
 <text x="23.7" y="173.5" font-weight="bold">Speed at 37 games per core on 8 P-cores</text>

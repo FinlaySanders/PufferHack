@@ -1,5 +1,5 @@
-/* ph_keylog.h: a game's key log in the verifier's format (verify/src/keylog.h), for certifying the games a run played:
-   verify/certify.sh replays each log on the engine and on stock NLE and compares them at every key. Header-only. Open the
+/* ph_keylog.h: a game's key log in the verifier's format (verify/keys.h), for certifying the games a run played:
+   verify/run.sh pass replays each log on the engine and on stock NLE and compares them at every key. Header-only. Open the
    log with the settings and observation the game is started with, before nle_start (the record file is read as the game will
    find it); log every action passed to nle_step, prompt answers included; close it after the game ends. Not logged, so not
    certifiable from the log: a wizkit, and a clock left unseeded (fix_moon_phase and time_seed_is_set: without both the

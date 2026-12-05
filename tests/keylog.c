@@ -1,13 +1,13 @@
 /* ph_keylog.h: games played as the trainer plays them (its options, its bindings, partial fills with a full refresh after the
    start and every step), NetHack 3.6.6 or with VERSION 367 3.6.7, each logged into OUTDIR; every log must read back as the
-   verifier reads it (same seeds, bindings, options, record, version and keys). verify/certify_run.sh OUTDIR build then
-   certifies them against stock. */
+   verifier reads it (same seeds, bindings, options, record, version and keys). verify/run.sh pass build LIST --partial
+   --probes --bind-all --status-ref then certifies them against stock (LIST: the logs, one per line). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include "ph_keylog.h"
-#include "keylog.h"
+#include "keys.h"
 
 nle_ctx_t *nle_start(nle_obs *, FILE *, nle_settings *); /* as the trainer declares them */
 nle_ctx_t *nle_step(nle_ctx_t *, nle_obs *);

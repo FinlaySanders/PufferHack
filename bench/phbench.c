@@ -24,7 +24,7 @@
 #include <ucontext.h>
 #include <link.h>
 #include "pufferhack.h"
-#include "../verify/src/keylog.h"
+#include "../verify/keys.h"
 
 static void (*p_default)(ph_config *);
 static ph_game *(*p_start)(ph_obs *, const ph_config *);

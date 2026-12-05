@@ -52,7 +52,7 @@ workload. Monster turns and turn upkeep make 96% of the draws in young play and 
 
 ### Verifying a change at its boundary
 
-A whole-game check (`verify/certify.sh`) finds a divergence at the key where it shows. A boundary check finds it at the
+A whole-game check (`verify/run.sh`) finds a divergence at the key where it shows. A boundary check finds it at the
 call that caused it.
 
 The check build (`make shadow`, src/ph_shadow.c) already works this way for every cache. After each key it recomputes the

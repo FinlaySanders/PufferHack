@@ -38,6 +38,7 @@ run config config "$D" "$T/config.d"
 run keylog keylog "$D" "$T/keylog.d" 20 1000
 run "keylog 3.6.7" keylog "$D" "$T/keylog367.d" 20 1000 367
 run stopped stopped "$D" "$T/stopped.d"
+run seedapi seedapi "$B"
 
 [ -z "$(find "$D" -newer "$T/stamp")" ] || { echo "FAIL: a test wrote into the game data"; exit 1; }
 left=$(ls -d "${TMPDIR:-/dev/shm}"/pufferhack-* /tmp/pufferhack-* 2>/dev/null | sort | comm -13 "$T/vardirs.before" -)
