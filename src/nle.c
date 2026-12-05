@@ -1491,7 +1491,8 @@ nle_discoveries(nle_ctx_t *nle)
     return n;
 }
 
-/* Whether the game has identified object type otyp (it is on the discoveries list a player can view). Reads only; no RNG. */
+/* An identified object type's appearance (the discoveries list a player can view shows both): the description slot its
+   unidentified objects show (oc_descr_idx), or -1 while the game has not identified otyp. Reads only; no RNG. */
 int
 nle_type_known(nle_ctx_t *nle, int otyp)
 {
@@ -1499,9 +1500,9 @@ nle_type_known(nle_ctx_t *nle, int otyp)
     int k;
 
     if (otyp <= 0 || otyp >= NUM_OBJECTS)
-        return 0;
+        return -1;
     nh_cur = (struct nh_ctx *) nle->nh;
-    k = nle_ocg_known(otyp) ? 1 : 0;
+    k = nle_ocg_known(otyp) ? objects[otyp].oc_descr_idx : -1;
     nh_cur = saved;
     return k;
 }
