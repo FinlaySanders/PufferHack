@@ -900,7 +900,9 @@ register struct obj *obj;
     if (mtmp->mtame && obj) {
         int tasty;
 
-        if (mtmp->mcanmove && !mtmp->mconf && !mtmp->meating
+        /* PufferHack X-tameminion: a tame monster without a pet extension (the Astral guardian angel, tame since
+           gain_guardian_angel) never catches treats; stock read its absent EDOG and crashed once it had a food-eating form */
+        if (mtmp->mcanmove && !mtmp->mconf && !mtmp->meating && has_edog(mtmp)
             && ((tasty = dogfood(mtmp, obj)) == DOGFOOD
                 || (tasty <= ACCFOOD
                     && EDOG(mtmp)->hungrytime <= monstermoves))) {
