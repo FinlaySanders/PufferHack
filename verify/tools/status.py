@@ -131,11 +131,9 @@ def svg(g, sp):
 def caption(g, stamp, engine):
     commit = subprocess.run(['git', '-C', ROOT, 'log', '-1', '--format=%h'], capture_output=True, text=True).stdout.strip()
     return ('![status](docs/status.svg)\n\n'
-            'Every recorded game replayed on PufferHack and on stock NLE, as NetHack 3.6.6 and 3.6.7 and in every mode the '
-            'verifier has: **identical** at every key; **known difference** where the game differs exactly as '
-            '`verify/known.tsv` pins (almost all reach a stock bug PufferHack fixes, below); **both crash** where stock '
-            'itself crashes. **Runs** counts the '
-            'verifier runs of each corpus that gave their expected result. The speed rows are the stock timing in '
+            'Every recorded game, replayed on PufferHack and on stock NLE (3.6.6 and 3.6.7, every verifier mode): **identical** '
+            'at every key, a **known difference** pinned in `verify/known.tsv` (almost all a stock memory bug PufferHack fixes), '
+            'or **both crash** where stock itself crashes. **Runs**: verifier runs that gave their expected result. Speed: '
             '`bench/stock.tsv`, without PGO. '
             f'Engine `{engine}` at {commit}, checked {time.strftime("%Y-%m-%d", time.gmtime(stamp))} '
             '(`verify/tools/status.py`).')
