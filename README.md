@@ -9,7 +9,7 @@ way and 11x as many as NLE runs it. How it is checked: `verify/README.md`; where
 <!-- status: verify/tools/status.py RUNDIR --write -->
 ![status](docs/status.svg)
 
-Every recorded game, replayed on PufferHack and on stock NLE (3.6.6 and 3.6.7, every verifier mode): **identical** at every key; a **stock bug** where the game reaches a memory bug in stock that PufferHack does not copy (`DEVIATIONS.md`), from there differing exactly as `verify/known.tsv` pins; or a **stock crash**. **Runs passed**: verifier runs that gave their expected result. Speed: `bench/stock.tsv`, without PGO. Engine `4bfd8efc50a5d4ed` at a1eafba, checked 2026-12-05 (`verify/tools/status.py`).
+Every recorded game, replayed on PufferHack and on stock NLE (3.6.6 and 3.6.7, every verifier mode): **identical** at every key; a **stock bug** where the game reaches a memory bug in stock that PufferHack does not copy (`DEVIATIONS.md`), from there differing exactly as `verify/known.tsv` pins; or a **stock crash**. **Runs passed**: verifier runs that gave their expected result, the digest id not yet re-pinned. Speed: `bench/stock.tsv`, without PGO. Engine `4bfd8efc50a5d4ed` at 4fcd9b0, checked 2026-12-05 (`verify/tools/status.py`).
 <!-- /status -->
 
 ## Use

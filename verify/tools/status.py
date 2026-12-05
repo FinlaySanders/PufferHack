@@ -93,32 +93,25 @@ def svg(g, sp):
         a = (f' fill="{fill}"' if fill else '') + (' text-anchor="end"' if end else '') + (' font-weight="bold"' if bold else '')
         out.append(f'<text x="{X(c)}" y="{Y(r)}"{a}>{s.replace("&", "&amp;").replace("<", "&lt;")}</text>')
 
-    cols = ((53, 'games', None), (65, 'identical', GREEN), (77, 'stock bug', AMBER), (92, 'stock crashes', GREY),
-            (109, 'runs passed', None))
+    cols = ((55, 'games', DIM), (68, 'identical', GREEN), (80, 'stock bug', AMBER), (94, 'stock crash', GREY),
+            (109, 'runs passed', DIM))
     text(2, 1, 'Same game as stock, checked at every key', bold=True)
     for c, name, col in cols:
-        text(c, 1, name, col or DIM, end=True)
-    unpinned = False
+        text(c, 2, name, col, end=True)
     for i, (c, desc) in enumerate(present):
-        t, r = g[c], 2 + i
+        t, r = g[c], 3 + i
         n = len(t['games'])
         other = t['bug'] | t['crash'] | t['bad']
         text(2, r, c)
-        text(11, r, desc, DIM)
-        text(53, r, f'{n:,}', end=True)
-        text(65, r, f'{n - len(other):,}', GREEN, end=True)
-        text(77, r, f'{len(t["bug"] - t["crash"]):,}', AMBER, end=True)
-        text(92, r, f'{len(t["crash"]):,}', GREY, end=True)
-        star = '*' if t['unpinned'] else ''
-        unpinned |= bool(star)
-        text(109, r, f'{t["ok"]}/{t["runs"]}{star}', GREEN if t['ok'] == t['runs'] and not t['bad'] else RED, end=True)
-    r = 2 + len(present)
-    bad = sum(len(g[c]['bad']) for c, _ in present)
-    if bad:
-        text(2, r, f'{bad} games differ unexplained', RED)
-    if unpinned:
-        text(109, r, '* digest id not yet re-pinned', DIM, end=True)
-    r += 2
+        text(14, r, desc, DIM)
+        text(55, r, f'{n:,}', end=True)
+        text(68, r, f'{n - len(other):,}', GREEN, end=True)
+        text(80, r, f'{len(t["bug"] - t["crash"]):,}', AMBER, end=True)
+        text(94, r, f'{len(t["crash"]):,}', GREY, end=True)
+        text(109, r, f'{t["ok"]}/{t["runs"]}', GREEN if t['ok'] == t['runs'] and not t['bad'] else RED, end=True)
+        if t['bad']:
+            text(56, r, f'{len(t["bad"])} unexplained', RED)
+    r = 4 + len(present)
     text(2, r, 'Speed at 37 games per core on 8 P-cores', bold=True)
     r += 1
     for wl, v in sp:
@@ -138,12 +131,14 @@ def svg(g, sp):
 
 
 def caption(g, stamp, engine):
+    unpinned = any(t['unpinned'] for t in g.values())
     commit = subprocess.run(['git', '-C', ROOT, 'log', '-1', '--format=%h'], capture_output=True, text=True).stdout.strip()
     return ('![status](docs/status.svg)\n\n'
             'Every recorded game, replayed on PufferHack and on stock NLE (3.6.6 and 3.6.7, every verifier mode): **identical** '
             'at every key; a **stock bug** where the game reaches a memory bug in stock that PufferHack does not copy '
             '(`DEVIATIONS.md`), from there differing exactly as `verify/known.tsv` pins; or a **stock crash**. **Runs passed**: '
-            'verifier runs that gave their expected result. Speed: `bench/stock.tsv`, without PGO. '
+            'verifier runs that gave their expected result' + (', the digest id not yet re-pinned' if unpinned else '')
+            + '. Speed: `bench/stock.tsv`, without PGO. '
             f'Engine `{engine}` at {commit}, checked {time.strftime("%Y-%m-%d", time.gmtime(stamp))} '
             '(`verify/tools/status.py`).')
 

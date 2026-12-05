@@ -3,40 +3,39 @@
 <path d="M262.3 17.5H880.6V321.5H11.9V17.5H19.7" fill="none" stroke="#c8c8cf"/>
 <text x="31.5" y="21.5" font-weight="bold">PufferHack against stock NLE</text>
 <text x="23.7" y="40.5" font-weight="bold">Same game as stock, checked at every key</text>
-<text x="422.8" y="40.5" fill="#7d8590" text-anchor="end">games</text>
-<text x="516.7" y="40.5" fill="#2da44e" text-anchor="end">identical</text>
-<text x="610.6" y="40.5" fill="#d4a72c" text-anchor="end">stock bug</text>
-<text x="728.0" y="40.5" fill="#7d8590" text-anchor="end">stock crashes</text>
-<text x="861.0" y="40.5" fill="#7d8590" text-anchor="end">runs passed</text>
-<text x="23.7" y="59.5">ci</text>
-<text x="94.1" y="59.5" fill="#7d8590">coverage, fuzzing, scenarios</text>
-<text x="422.8" y="59.5" text-anchor="end">11,416</text>
-<text x="516.7" y="59.5" fill="#2da44e" text-anchor="end">11,404</text>
-<text x="610.6" y="59.5" fill="#d4a72c" text-anchor="end">6</text>
-<text x="728.0" y="59.5" fill="#7d8590" text-anchor="end">6</text>
-<text x="861.0" y="59.5" fill="#2da44e" text-anchor="end">9/9*</text>
-<text x="23.7" y="78.5">reach</text>
-<text x="94.1" y="78.5" fill="#7d8590">quests, Sokoban, the Planes</text>
-<text x="422.8" y="78.5" text-anchor="end">6,000</text>
-<text x="516.7" y="78.5" fill="#2da44e" text-anchor="end">5,929</text>
-<text x="610.6" y="78.5" fill="#d4a72c" text-anchor="end">62</text>
-<text x="728.0" y="78.5" fill="#7d8590" text-anchor="end">9</text>
-<text x="861.0" y="78.5" fill="#2da44e" text-anchor="end">3/3*</text>
-<text x="23.7" y="97.5">trained</text>
-<text x="94.1" y="97.5" fill="#7d8590">a trained agent's games</text>
-<text x="422.8" y="97.5" text-anchor="end">1,995</text>
-<text x="516.7" y="97.5" fill="#2da44e" text-anchor="end">1,977</text>
-<text x="610.6" y="97.5" fill="#d4a72c" text-anchor="end">18</text>
-<text x="728.0" y="97.5" fill="#7d8590" text-anchor="end">0</text>
-<text x="861.0" y="97.5" fill="#2da44e" text-anchor="end">2/2*</text>
-<text x="23.7" y="116.5">regress</text>
-<text x="94.1" y="116.5" fill="#7d8590">fixed bugs, seeding, checkpoints</text>
-<text x="422.8" y="116.5" text-anchor="end">78</text>
-<text x="516.7" y="116.5" fill="#2da44e" text-anchor="end">77</text>
-<text x="610.6" y="116.5" fill="#d4a72c" text-anchor="end">1</text>
-<text x="728.0" y="116.5" fill="#7d8590" text-anchor="end">0</text>
-<text x="861.0" y="116.5" fill="#2da44e" text-anchor="end">11/11*</text>
-<text x="861.0" y="135.5" fill="#7d8590" text-anchor="end">* digest id not yet re-pinned</text>
+<text x="438.4" y="59.5" fill="#7d8590" text-anchor="end">games</text>
+<text x="540.2" y="59.5" fill="#2da44e" text-anchor="end">identical</text>
+<text x="634.1" y="59.5" fill="#d4a72c" text-anchor="end">stock bug</text>
+<text x="743.6" y="59.5" fill="#7d8590" text-anchor="end">stock crash</text>
+<text x="861.0" y="59.5" fill="#7d8590" text-anchor="end">runs passed</text>
+<text x="23.7" y="78.5">ci</text>
+<text x="117.6" y="78.5" fill="#7d8590">coverage, fuzzing, scenarios</text>
+<text x="438.4" y="78.5" text-anchor="end">11,416</text>
+<text x="540.2" y="78.5" fill="#2da44e" text-anchor="end">11,404</text>
+<text x="634.1" y="78.5" fill="#d4a72c" text-anchor="end">6</text>
+<text x="743.6" y="78.5" fill="#7d8590" text-anchor="end">6</text>
+<text x="861.0" y="78.5" fill="#2da44e" text-anchor="end">9/9</text>
+<text x="23.7" y="97.5">reach</text>
+<text x="117.6" y="97.5" fill="#7d8590">quests, Sokoban, the Planes</text>
+<text x="438.4" y="97.5" text-anchor="end">6,000</text>
+<text x="540.2" y="97.5" fill="#2da44e" text-anchor="end">5,929</text>
+<text x="634.1" y="97.5" fill="#d4a72c" text-anchor="end">62</text>
+<text x="743.6" y="97.5" fill="#7d8590" text-anchor="end">9</text>
+<text x="861.0" y="97.5" fill="#2da44e" text-anchor="end">3/3</text>
+<text x="23.7" y="116.5">trained</text>
+<text x="117.6" y="116.5" fill="#7d8590">a trained agent's games</text>
+<text x="438.4" y="116.5" text-anchor="end">1,995</text>
+<text x="540.2" y="116.5" fill="#2da44e" text-anchor="end">1,977</text>
+<text x="634.1" y="116.5" fill="#d4a72c" text-anchor="end">18</text>
+<text x="743.6" y="116.5" fill="#7d8590" text-anchor="end">0</text>
+<text x="861.0" y="116.5" fill="#2da44e" text-anchor="end">2/2</text>
+<text x="23.7" y="135.5">regress</text>
+<text x="117.6" y="135.5" fill="#7d8590">fixed bugs, seeding, checkpoints</text>
+<text x="438.4" y="135.5" text-anchor="end">78</text>
+<text x="540.2" y="135.5" fill="#2da44e" text-anchor="end">77</text>
+<text x="634.1" y="135.5" fill="#d4a72c" text-anchor="end">1</text>
+<text x="743.6" y="135.5" fill="#7d8590" text-anchor="end">0</text>
+<text x="861.0" y="135.5" fill="#2da44e" text-anchor="end">11/11</text>
 <text x="23.7" y="173.5" font-weight="bold">Speed at 37 games per core on 8 P-cores</text>
 <text x="23.7" y="192.5">early game</text>
 <text x="117.6" y="192.5" fill="#7d8590">PufferHack</text>
