@@ -295,6 +295,12 @@ caught, and every rerun reproduced the main run.
     destroys during the zap: `learnwand` reads the freed wand.
   - **D6**: `l_minetn_00_fz2` in both reach corpora and both modes. `impossible("shopkeeper career change")` prints `mnum` read
     from a freed monster, so only the message differs; the state is identical.
+- **Stock bugs the engine fixes.** Where stock corrupts its own memory, the engine fixes the bug (`DEVIATIONS.md`), so a game
+  that reaches it plays on differently. Each such game is pinned in `known.tsv` with its exact verdict line, per mode:
+  - **D7**: X-petmoved, 1 game.
+  - **D8**: X-meltdrown, 43 games (most on the Valkyrie quest's ice).
+  - **D9**: X-screarth, 35 games.
+  - **D10**: X-guardhero, 5 games.
 - **Other differences from stock.** Deliberate differences of the engine's observations are emulated on the stock side and
   compared: the glyph handling in `src/phd_stock.c`. The engraving-underfoot channel (`internal[6]`) has no stock counterpart
   and is not compared.

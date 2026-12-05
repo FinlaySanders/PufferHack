@@ -1,0 +1,13 @@
+# Stock NLE 0.9.0 against the engine PufferHack was carved from (lean 0f4efcabe, without and with PGO), timed on 2026-11-10:
+# keys per second over a 14900K's 8 P-cores (one worker pinned per core, nice 10), median of 3 reps. Both sides play the same
+# recorded keys, one key per game in turn: young = keys 0-999 of 14,800 trainer-recorded games, mature = keys 8,000-9,999 of
+# 1,024 champion games (keys 0-7,999 replayed untimed). stock = the faster of a gcc and a clang build, a process per game
+# mapping one library file; nle = stock as NLE runs it, a memfd copy of the library per game. The stock harness is not part
+# of this repository. verify/tools/status.py draws the README's speed rows from this file.
+workload	games_per_core	pufferhack	pufferhack_pgo	stock	nle
+mature	1	1132012	1206074	178040	178040
+mature	37	868985	992894	136321	78506
+mature	128	661390	679855	116712	71375
+young	1	6035450	6866440	1561083	1561083
+young	37	5331666	5722298	724784	221396
+young	128	3359514	3592047	356422	139461

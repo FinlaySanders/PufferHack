@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="893" height="339" viewBox="0 0 893 339" font-family="DejaVu Sans Mono, Menlo, Consolas, ui-monospace, monospace" font-size="13" fill="#c8c8cf" xml:space="preserve">
+<rect width="893" height="339" fill="#0b0b10"/>
+<path d="M262.3 17.5H880.6V321.5H11.9V17.5H19.7" fill="none" stroke="#c8c8cf"/>
+<text x="31.5" y="21.5" font-weight="bold">PufferHack against stock NLE</text>
+<text x="23.7" y="40.5" font-weight="bold">Same game, after every key</text>
+<text x="422.8" y="40.5" fill="#7d8590" text-anchor="end">games</text>
+<text x="516.7" y="40.5" fill="#2da44e" text-anchor="end">identical</text>
+<text x="657.6" y="40.5" fill="#d4a72c" text-anchor="end">known difference</text>
+<text x="751.5" y="40.5" fill="#7d8590" text-anchor="end">both crash</text>
+<text x="861.0" y="40.5" fill="#7d8590" text-anchor="end">runs</text>
+<text x="23.7" y="59.5">ci</text>
+<text x="94.1" y="59.5" fill="#7d8590">coverage, fuzzing, scenarios</text>
+<text x="422.8" y="59.5" text-anchor="end">11,416</text>
+<text x="516.7" y="59.5" fill="#2da44e" text-anchor="end">11,404</text>
+<text x="657.6" y="59.5" fill="#d4a72c" text-anchor="end">6</text>
+<text x="751.5" y="59.5" fill="#7d8590" text-anchor="end">6</text>
+<text x="861.0" y="59.5" fill="#2da44e" text-anchor="end">9/9 pass*</text>
+<text x="23.7" y="78.5">reach</text>
+<text x="94.1" y="78.5" fill="#7d8590">quests, Sokoban, the Planes</text>
+<text x="422.8" y="78.5" text-anchor="end">6,000</text>
+<text x="516.7" y="78.5" fill="#2da44e" text-anchor="end">5,927</text>
+<text x="657.6" y="78.5" fill="#d4a72c" text-anchor="end">64</text>
+<text x="751.5" y="78.5" fill="#7d8590" text-anchor="end">9</text>
+<text x="861.0" y="78.5" fill="#2da44e" text-anchor="end">3/3 pass*</text>
+<text x="23.7" y="97.5">trained</text>
+<text x="94.1" y="97.5" fill="#7d8590">a trained agent's games</text>
+<text x="422.8" y="97.5" text-anchor="end">1,995</text>
+<text x="516.7" y="97.5" fill="#2da44e" text-anchor="end">1,977</text>
+<text x="657.6" y="97.5" fill="#d4a72c" text-anchor="end">18</text>
+<text x="751.5" y="97.5" fill="#7d8590" text-anchor="end">0</text>
+<text x="861.0" y="97.5" fill="#2da44e" text-anchor="end">2/2 pass*</text>
+<text x="23.7" y="116.5">regress</text>
+<text x="94.1" y="116.5" fill="#7d8590">fixed bugs, seeding, checkpoints</text>
+<text x="422.8" y="116.5" text-anchor="end">78</text>
+<text x="516.7" y="116.5" fill="#2da44e" text-anchor="end">77</text>
+<text x="657.6" y="116.5" fill="#d4a72c" text-anchor="end">1</text>
+<text x="751.5" y="116.5" fill="#7d8590" text-anchor="end">0</text>
+<text x="861.0" y="116.5" fill="#2da44e" text-anchor="end">11/11 pass*</text>
+<text x="861.0" y="135.5" fill="#7d8590" text-anchor="end">* digest id not yet re-pinned</text>
+<text x="23.7" y="173.5" font-weight="bold">Keys per second, 8 P-cores, 37 games per core</text>
+<text x="861.0" y="173.5" fill="#7d8590" text-anchor="end">faster</text>
+<text x="23.7" y="192.5">mature</text>
+<text x="94.1" y="192.5" fill="#7d8590">PufferHack</text>
+<rect x="227.1" y="182.5" width="391.3" height="12" fill="#2da44e"/>
+<text x="712.3" y="192.5" text-anchor="end">868,985</text>
+<text x="94.1" y="211.5" fill="#7d8590">stock</text>
+<rect x="227.1" y="201.5" width="61.4" height="12" fill="#d4a72c"/>
+<text x="712.3" y="211.5" text-anchor="end">136,321</text>
+<text x="861.0" y="211.5" text-anchor="end">6.4x</text>
+<text x="94.1" y="230.5" fill="#7d8590">NLE as it ships</text>
+<rect x="227.1" y="220.5" width="35.4" height="12" fill="#7d8590"/>
+<text x="712.3" y="230.5" text-anchor="end">78,506</text>
+<text x="861.0" y="230.5" text-anchor="end">11.1x</text>
+<text x="23.7" y="268.5">young</text>
+<text x="94.1" y="268.5" fill="#7d8590">PufferHack</text>
+<rect x="227.1" y="258.5" width="391.3" height="12" fill="#2da44e"/>
+<text x="712.3" y="268.5" text-anchor="end">5,331,666</text>
+<text x="94.1" y="287.5" fill="#7d8590">stock</text>
+<rect x="227.1" y="277.5" width="53.2" height="12" fill="#d4a72c"/>
+<text x="712.3" y="287.5" text-anchor="end">724,784</text>
+<text x="861.0" y="287.5" text-anchor="end">7.4x</text>
+<text x="94.1" y="306.5" fill="#7d8590">NLE as it ships</text>
+<rect x="227.1" y="296.5" width="16.2" height="12" fill="#7d8590"/>
+<text x="712.3" y="306.5" text-anchor="end">221,396</text>
+<text x="861.0" y="306.5" text-anchor="end">24.1x</text>
+</svg>

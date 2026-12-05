@@ -30,49 +30,9 @@
  static uint64_t keycomp(int i, int key)
  {
      return (uint64_t) (uint32_t) i << 32 | (uint32_t) key;
-@@ -120,21 +143,28 @@
- 
- static int write_rc(const char *rc, int stock_status_updates, char *opt, size_t n)
- {
--    char p[4200];
--    snprintf(p, sizeof p, "%s/nhrc", g_wd);
--    FILE *r = fopen(p, "w");
--    if (!r)
--        return -1;
-+    /* phv_pre: named by its content (/dev/shm/phvrc/FNV.nhrc, written whole then renamed), so an options error prints the same
-+       file name on both sides when they read the same bytes */
-+    static char rc2[sizeof K.rc];
-+    char p[4200], t[4300];
-+    snprintf(rc2, sizeof rc2, "%s", rc);
-     if (stock_status_updates) { /* stock fills blstats only through the status pipeline */
--        static char rc2[sizeof K.rc];
-         char *q;
--        snprintf(rc2, sizeof rc2, "%s", rc);
-         while ((q = strstr(rc2, "!status_updates")))
-             memmove(q, q + 1, strlen(q));
--        fputs(rc2, r);
--    } else
--        fputs(rc, r);
--    fclose(r);
-+    }
-+    uint64_t h = 0xcbf29ce484222325ULL;
-+    for (const char *c = rc2; *c; c++)
-+        h = (h ^ (unsigned char) *c) * 0x100000001b3ULL;
-+    mkdir("/dev/shm/phvrc", 0755);
-+    snprintf(p, sizeof p, "/dev/shm/phvrc/%016llx.nhrc", (unsigned long long) h);
-+    snprintf(t, sizeof t, "%s.%d", p, (int) getpid());
-+    FILE *r = fopen(t, "w");
-+    if (!r)
-+        return -1;
-+    fputs(rc2, r);
-+    if (fclose(r) != 0 || rename(t, p) != 0)
-+        return -1;
-     snprintf(opt, n, "@%s", p);
-     return 0;
- }
-@@ -337,7 +367,13 @@
-         memset(f_ws, 0, f_wsz());
-     nle_ctx_t *c = f_start(&FO, NULL, &s);
+@@ -559,7 +582,13 @@
+     if (O.partial) /* the trainer's reset: a full fill after the start's partial ones */
+         c = ((nle_ctx_t * (*) (nle_ctx_t *, nle_obs *)) psym("nle_obs_refresh"))(c, &FO);
      uint64_t a = __rdtsc();
 -    f_dig(c, &FO, PHD_STATE, f_ws, (unsigned long long *) v);
 +    const void *fob[PHD_NOBS] = { FO.glyphs, FO.chars, FO.colors, FO.specials, FO.blstats, FO.message, FO.prog_state, FO.internal,
@@ -85,7 +45,7 @@
      r->tsc_dig += __rdtsc() - a;
      v[PHD_KEY] = keycomp(-1, -1);
      fault_apply(-1, v);
-@@ -348,7 +384,7 @@
+@@ -572,7 +601,7 @@
          if (write(pkfd, &pk, sizeof pk) != sizeof pk)
              return -1;
      }
@@ -94,7 +54,7 @@
          f_txt(c, &FO, tf);
      for (int i = 0; i < K.nkeys && !FO.done; i++) {
          FO.action = K.keys[i];
-@@ -358,7 +394,11 @@
+@@ -594,7 +623,11 @@
          if (npoke)
              poke_apply(c, i, r);
          int st = !FO.done;
@@ -107,7 +67,7 @@
          r->tsc_step += m - a;
          r->tsc_dig += __rdtsc() - m;
          v[PHD_KEY] = keycomp(i, K.keys[i]);
-@@ -370,7 +410,7 @@
+@@ -608,7 +641,7 @@
              if (write(pkfd, &pk, sizeof pk) != sizeof pk)
                  return -1;
          }
@@ -116,8 +76,8 @@
              f_txt(c, &FO, tf), fflush(tf);
      }
      r->ns = now_ns() - t0;
-@@ -655,7 +695,10 @@
-     void *c = s_start(&o, NULL, &sd, &s);
+@@ -973,7 +1006,10 @@
+     sr_apply(log, -1, &o);
      in.done = o.done, in.in_normal_game = o.in_normal_game;
      uint64_t a = __rdtsc();
 -    s_dig(&in, PHD_STATE, (unsigned long long *) v);
@@ -128,7 +88,7 @@
      r->tsc_dig += __rdtsc() - a;
      v[PHD_KEY] = keycomp(-1, -1);
      fold(r, v, 1);
-@@ -665,7 +708,7 @@
+@@ -983,7 +1019,7 @@
          if (write(pkfd, &pk, sizeof pk) != sizeof pk)
              return -1;
      }
@@ -137,7 +97,7 @@
          s_txt(&in, tf), fflush(tf);
      for (int i = 0; i < K.nkeys && !o.done; i++) {
          o.action = K.keys[i];
-@@ -674,7 +717,11 @@
+@@ -993,7 +1029,11 @@
          uint64_t m = __rdtsc();
          int st = !o.done;
          in.done = o.done, in.in_normal_game = o.in_normal_game;
@@ -150,7 +110,7 @@
          r->tsc_step += m - a;
          r->tsc_dig += __rdtsc() - m;
          v[PHD_KEY] = keycomp(i, K.keys[i]);
-@@ -685,7 +732,7 @@
+@@ -1004,7 +1044,7 @@
              if (write(pkfd, &pk, sizeof pk) != sizeof pk)
                  return -1;
          }

@@ -127,21 +127,28 @@ static unsigned long g_seed;
 
 static int write_rc(const char *rc, int stock_status_updates, char *opt, size_t n)
 {
-    char p[4200];
-    snprintf(p, sizeof p, "%s/nhrc", g_wd);
-    FILE *r = fopen(p, "w");
-    if (!r)
-        return -1;
+    /* named by its content (/dev/shm/phvrc/FNV.nhrc, written whole then renamed): NetHack shows the file's name (an options
+       error, the options help), so both sides and every rerun must read it under the same name */
+    static char rc2[sizeof K.rc];
+    char p[4200], t[4300];
+    snprintf(rc2, sizeof rc2, "%s", rc);
     if (stock_status_updates) { /* stock fills blstats only through the status pipeline */
-        static char rc2[sizeof K.rc];
         char *q;
-        snprintf(rc2, sizeof rc2, "%s", rc);
         while ((q = strstr(rc2, "!status_updates")))
             memmove(q, q + 1, strlen(q));
-        fputs(rc2, r);
-    } else
-        fputs(rc, r);
-    fclose(r);
+    }
+    uint64_t h = 0xcbf29ce484222325ULL;
+    for (const char *c = rc2; *c; c++)
+        h = (h ^ (unsigned char) *c) * 0x100000001b3ULL;
+    mkdir("/dev/shm/phvrc", 0755);
+    snprintf(p, sizeof p, "/dev/shm/phvrc/%016llx.nhrc", (unsigned long long) h);
+    snprintf(t, sizeof t, "%s.%d", p, (int) getpid());
+    FILE *r = fopen(t, "w");
+    if (!r)
+        return -1;
+    fputs(rc2, r);
+    if (fclose(r) != 0 || rename(t, p) != 0)
+        return -1;
     snprintf(opt, n, "@%s", p);
     return 0;
 }
