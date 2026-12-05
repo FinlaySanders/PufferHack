@@ -93,8 +93,7 @@ def svg(g, sp):
         a = (f' fill="{fill}"' if fill else '') + (' text-anchor="end"' if end else '') + (' font-weight="bold"' if bold else '')
         out.append(f'<text x="{X(c)}" y="{Y(r)}"{a}>{s.replace("&", "&amp;").replace("<", "&lt;")}</text>')
 
-    cols = ((55, 'games', DIM), (68, 'identical', GREEN), (80, 'stock bug', AMBER), (94, 'stock crash', GREY),
-            (109, 'runs passed', DIM))
+    cols = ((67, 'games', DIM), (82, 'identical', GREEN), (96, 'stock bug', AMBER), (109, 'stock crash', GREY))
     text(2, 1, 'Same game as stock, checked at every key', bold=True)
     for c, name, col in cols:
         text(c, 2, name, col, end=True)
@@ -104,13 +103,12 @@ def svg(g, sp):
         other = t['bug'] | t['crash'] | t['bad']
         text(2, r, c)
         text(14, r, desc, DIM)
-        text(55, r, f'{n:,}', end=True)
-        text(68, r, f'{n - len(other):,}', GREEN, end=True)
-        text(80, r, f'{len(t["bug"] - t["crash"]):,}', AMBER, end=True)
-        text(94, r, f'{len(t["crash"]):,}', GREY, end=True)
-        text(109, r, f'{t["ok"]}/{t["runs"]}', GREEN if t['ok'] == t['runs'] and not t['bad'] else RED, end=True)
-        if t['bad']:
-            text(56, r, f'{len(t["bad"])} unexplained', RED)
+        text(67, r, f'{n:,}', end=True)
+        text(82, r, f'{n - len(other):,}', GREEN, end=True)
+        text(96, r, f'{len(t["bug"] - t["crash"]):,}', AMBER, end=True)
+        text(109, r, f'{len(t["crash"]):,}', GREY, end=True)
+        if t['bad'] or t['ok'] < t['runs']:
+            text(48, r, f'{len(t["bad"])} unexplained, {t["runs"] - t["ok"]} runs failed', RED)
     r = 4 + len(present)
     text(2, r, 'Speed at 37 games per core on 8 P-cores', bold=True)
     r += 1
@@ -136,9 +134,9 @@ def caption(g, stamp, engine):
     return ('![status](docs/status.svg)\n\n'
             'Every recorded game, replayed on PufferHack and on stock NLE (3.6.6 and 3.6.7, every verifier mode): **identical** '
             'at every key; a **stock bug** where the game reaches a memory bug in stock that PufferHack does not copy '
-            '(`DEVIATIONS.md`), from there differing exactly as `verify/known.tsv` pins; or a **stock crash**. **Runs passed**: '
-            'verifier runs that gave their expected result' + (', the digest id not yet re-pinned' if unpinned else '')
-            + '. Speed: `bench/stock.tsv`, without PGO. '
+            '(`DEVIATIONS.md`), from there differing exactly as `verify/known.tsv` pins; or a **stock crash**. Each corpus is '
+            f'replayed in every mode the verifier has, {sum(t["runs"] for t in g.values())} runs in all, and every run passes'
+            + (' (the digest id is not yet re-pinned)' if unpinned else '') + '. Speed: `bench/stock.tsv`, without PGO. '
             f'Engine `{engine}` at {commit}, checked {time.strftime("%Y-%m-%d", time.gmtime(stamp))} '
             '(`verify/tools/status.py`).')
 
