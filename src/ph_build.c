@@ -124,13 +124,12 @@ static const struct { const char *name; int prop; } bprops[] = {
     { "displaced", DISPLACED }, { "aggravate_monster", AGGRAVATE_MONSTER },
 };
 
-/* kitkeep: splitmix64 draws in [0,1) */
-static unsigned long kk_state;
-
+/* kitkeep: splitmix64 draws in [0,1); the state is the caller's (games build concurrently, on whichever thread resumes them) */
 static double
-kk_draw()
+kk_draw(st)
+unsigned long *st;
 {
-    unsigned long z = (kk_state += 0x9E3779B97F4A7C15UL);
+    unsigned long z = (*st += 0x9E3779B97F4A7C15UL);
 
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
@@ -148,18 +147,19 @@ struct obj *obj;
 /* the contents of a container: each draws in turn (a container before what it holds); the ones that go are freed;
    returns whether anything inside stays */
 static boolean
-kk_contents(box, keep)
+kk_contents(box, keep, st)
 struct obj *box;
 double keep;
+unsigned long *st;
 {
     struct obj *obj, *next;
     boolean any = FALSE, gone = FALSE;
 
     for (obj = box->cobj; obj; obj = next) {
-        boolean stays = kk_draw() < keep || kk_always(obj);
+        boolean stays = kk_draw(st) < keep || kk_always(obj);
 
         next = obj->nobj;
-        if (Has_contents(obj) && kk_contents(obj, keep))
+        if (Has_contents(obj) && kk_contents(obj, keep, st))
             stays = TRUE;
         if (stays) {
             any = TRUE;
@@ -175,16 +175,18 @@ double keep;
 }
 
 static void
-kk_kit(keep)
+kk_kit(keep, seed)
 double keep;
+unsigned long seed;
 {
     struct obj *obj, *next;
+    unsigned long st = seed;
 
     for (obj = invent; obj; obj = next) {
-        boolean stays = kk_draw() < keep || kk_always(obj);
+        boolean stays = kk_draw(&st) < keep || kk_always(obj);
 
         next = obj->nobj;
-        if (Has_contents(obj) && kk_contents(obj, keep))
+        if (Has_contents(obj) && kk_contents(obj, keep, &st))
             stays = TRUE;
         if (!stays) {
             if (obj->owornmask)
@@ -1153,10 +1155,8 @@ ph_build_run()
                     err = BERR("kitkeep F SEED (F in 0..1)");
                 else if (!keep_inv)
                     err = BERR("kitkeep needs keep (the inventory is cleared otherwise)");
-                else if (pass == 3) {
-                    kk_state = seed;
-                    kk_kit(keep);
-                }
+                else if (pass == 3)
+                    kk_kit(keep, seed);
             } else if (!strcmp(w, "killed")) {
                 while (*p == ' ' || *p == '\t')
                     p++;
