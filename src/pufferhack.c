@@ -153,8 +153,8 @@ const char *
 ph_options_file(const char *options)
 {
     static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-    static struct { unsigned h; char path[600]; } known[64];
-    static int nknown;
+    static struct { unsigned h; char *path; } *known;
+    static int nknown, cap;
     unsigned hash = 2166136261u;
     const char *path = 0;
 
@@ -164,17 +164,21 @@ ph_options_file(const char *options)
     for (int i = 0; i < nknown && !path; i++)
         if (known[i].h == hash)
             path = known[i].path;
-    if (!path && nknown < 64) {
-        char tmp[700];
+    if (!path) {
+        char file[600], tmp[700];
         FILE *f;
 
-        snprintf(known[nknown].path, sizeof known[nknown].path, "%s/options-%08x", ph_run_dir(), hash);
-        snprintf(tmp, sizeof tmp, "%s.tmp", known[nknown].path);
+        snprintf(file, sizeof file, "%s/options-%08x", ph_run_dir(), hash);
+        snprintf(tmp, sizeof tmp, "%s.tmp", file);
         if ((f = fopen(tmp, "w"))) {
             fprintf(f, "OPTIONS=%s\n", options);
             fclose(f);
-            if (rename(tmp, known[nknown].path) == 0)
-                known[nknown].h = hash, path = known[nknown++].path;
+            if (rename(tmp, file) == 0) {
+                if (nknown == cap)
+                    known = realloc(known, (size_t) (cap = cap ? 2 * cap : 64) * sizeof *known);
+                known[nknown].h = hash;
+                path = known[nknown++].path = strdup(file);
+            }
         }
     }
     pthread_mutex_unlock(&mu);

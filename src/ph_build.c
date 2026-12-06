@@ -783,8 +783,8 @@ int cap;
 STATIC_OVL int
 bfloor(char *rest)
 {
-    static unsigned char dist[COLNO][ROWNO];
-    static xchar qx[COLNO * ROWNO], qy[COLNO * ROWNO];
+    unsigned char dist[COLNO][ROWNO]; /* per call: games build concurrently on other threads */
+    xchar qx[COLNO * ROWNO], qy[COLNO * ROWNO];
     int unid = 0, nobuc = 0, head = 0, tail = 0, ncand = 0, k, x, y;
     char *p = rest, text[BUFSZ];
     struct obj *otmp;
@@ -839,14 +839,14 @@ ph_build_run()
     nle_ctx_t *nle = current_nle_ctx;
     char *buf, *line, *next, *w;
     int pass, keep_inv = 0, keep_pet = 0, err = 0, skipbad = 0, geno = 0;
-    static char skipped[256];
+    char skipped[256]; /* per call: games build concurrently on other threads */
     long n, m;
     d_level target;
     int have_target = 0, at = 0, atx = 0, aty = 0; /* at: 0 random, 1 up stairs, 2 down stairs, 3 X,Y */
     int have_lseed = 0, nfloor = 0, i, attrv[A_MAX] = { 0 };
     boolean pick;
     unsigned long lseed = 0;
-    static char floors[8][BUFSZ];
+    char floors[8][BUFSZ];
 
     nle->build_err[0] = 0;
     skipped[0] = 0;

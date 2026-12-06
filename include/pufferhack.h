@@ -126,7 +126,8 @@ int ph_in_getpos(ph_game *game);
    line (src/ph_build.c lists them): experience level, HP/Pw, attributes, intrinsics, skills, spells, luck, alignment, the
    kit (wish texts with wear flags), discoveries, progress flags, then the level to stand on. obs receives the observation
    after the build. 0 when built; -1 with the reason in err (the game is then part-built: end it). The usual next steps
-   are ph_ckpt_save, and for each episode ph_ckpt_load + ph_set_seed. */
+   are ph_ckpt_save, and for each episode ph_ckpt_load + ph_set_seed. Builds are not safe to run concurrently in one process:
+   run them one at a time (games built that way load and play concurrently). */
 int ph_build(ph_game *game, ph_obs *obs, const char *spec, char *err, size_t errlen);
 
 /* what a start state holds that no observation shows, as text lines: free skill slots, skill levels, spells with their
