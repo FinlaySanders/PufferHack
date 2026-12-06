@@ -311,3 +311,19 @@ void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignmen
 }
 int ph_path_drain(ph_game *game, short *out, int cap) { return nle_path_drain(G(game), out, cap); }
 int ph_hole_underfoot(ph_game *game) { return nle_hole_underfoot(G(game)); }
+
+int nle_mon_haz(nle_ctx_t *, int);
+void
+ph_mon_info(int species, int *difficulty, int *speed, int *hazards)
+{
+    int ok = species >= 0 && species < NUMMONS;
+
+    if (difficulty) *difficulty = ok ? mons[species].difficulty : 0;
+    if (speed) *speed = ok ? mons[species].mmove : 0;
+    if (hazards) *hazards = ok ? nle_mon_haz(0, species) : 0;
+}
+int
+ph_obj_armor_category(int otyp)
+{
+    return otyp >= 0 && otyp < NUM_OBJECTS && object_defaults[otyp].oc_class == ARMOR_CLASS ? object_defaults[otyp].oc_armcat : -1;
+}

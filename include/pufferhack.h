@@ -173,6 +173,12 @@ void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignmen
 int ph_path_drain(ph_game *game, short *out, int cap);
 int ph_hole_underfoot(ph_game *game); /* a seen trap door or hole underfoot */
 
+/* game facts that need no game: a species' difficulty, speed (movement points) and hazard bits (1 passive counterattack,
+   2 engulfs, 4 explodes, 8 poisonous), all 0 out of range; an object type's armour category (0 suit, 1 shield, 2 helm,
+   3 gloves, 4 boots, 5 cloak, 6 shirt), -1 when it is not armour */
+void ph_mon_info(int species, int *difficulty, int *speed, int *hazards);
+int ph_obj_armor_category(int otyp);
+
 #ifdef __cplusplus
 }
 #endif
