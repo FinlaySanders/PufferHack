@@ -27,6 +27,7 @@ void nle_route_info(nle_ctx_t *, int *, int *);
 int nle_special_level(nle_ctx_t *);
 void nle_identity(nle_ctx_t *, int *, int *, int *, int *);
 int nle_path_drain(nle_ctx_t *, short *, int);
+int nle_hole_underfoot(nle_ctx_t *);
 
 #define SAME(f) _Static_assert(offsetof(ph_obs, f) == offsetof(nle_obs, f), "ph_obs." #f)
 SAME(action); SAME(done); SAME(in_normal_game); SAME(how_done); SAME(glyphs); SAME(chars); SAME(colors); SAME(specials);
@@ -41,20 +42,72 @@ _Static_assert(PH_BLSTATS_SIZE == NLE_BLSTATS_SIZE && PH_INTERNAL_SIZE == NLE_IN
 #define G(g) ((nle_ctx_t *) (g))
 
 #include <dirent.h>
+#include <errno.h>
+#include <pthread.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+static void remove_vardir(const char *dir);
+
+/* this process's directory for game directories and options files, TMPDIR (else /dev/shm, else /tmp)/pufferhack-run-<pid>; made
+   once, after removing the directories of processes that died */
+static char run_dir[512];
+static pthread_once_t run_once = PTHREAD_ONCE_INIT;
+static void
+run_dir_init(void)
+{
+    const char *base = getenv("TMPDIR");
+    DIR *h;
+    struct dirent *e;
+
+    if (!base || !*base)
+        base = access("/dev/shm", W_OK) == 0 ? "/dev/shm" : "/tmp";
+    if ((h = opendir(base))) {
+        while ((e = readdir(h))) {
+            long pid = 0;
+            int n = 0;
+            char dead[1024], sub[1300];
+            DIR *d;
+            struct dirent *f;
+
+            if (sscanf(e->d_name, "pufferhack-run-%ld%n", &pid, &n) != 1 || e->d_name[n] || pid <= 0 || pid == (long) getpid()
+                || kill((pid_t) pid, 0) == 0 || errno != ESRCH)
+                continue;
+            snprintf(dead, sizeof dead, "%s/%s", base, e->d_name);
+            if ((d = opendir(dead))) {
+                while ((f = readdir(d)))
+                    if (strcmp(f->d_name, ".") && strcmp(f->d_name, "..")) {
+                        snprintf(sub, sizeof sub, "%s/%s", dead, f->d_name);
+                        if (rmdir(sub) != 0) {
+                            remove_vardir(sub);
+                            unlink(sub);
+                        }
+                    }
+                closedir(d);
+            }
+            rmdir(dead);
+        }
+        closedir(h);
+    }
+    snprintf(run_dir, sizeof run_dir, "%s/pufferhack-run-%ld", base, (long) getpid());
+    mkdir(run_dir, 0700);
+}
+static const char *
+ph_run_dir(void)
+{
+    pthread_once(&run_once, run_dir_init);
+    return run_dir;
+}
 
 /* a fresh writable directory as a fresh copy of build/dat has: empty record, logfile, xlogfile and perm, and save/ */
 static int
 make_vardir(char *dir, size_t cap)
 {
     static const char *const files[] = { "record", "logfile", "xlogfile", "perm" };
-    const char *base = getenv("TMPDIR");
     char path[4200];
 
-    if (!base || !*base)
-        base = access("/dev/shm", W_OK) == 0 ? "/dev/shm" : "/tmp";
-    if (snprintf(dir, cap, "%s/pufferhack-XXXXXX", base) >= (int) cap || !mkdtemp(dir))
+    if (snprintf(dir, cap, "%s/game-XXXXXX", ph_run_dir()) >= (int) cap || !mkdtemp(dir))
         return 0;
     for (size_t i = 0; i < sizeof files / sizeof *files; i++) {
         FILE *f;
@@ -91,6 +144,43 @@ remove_vardir(const char *dir)
     }
 }
 
+int ph_vardir_make(char *dir, size_t cap) { return make_vardir(dir, cap); }
+void ph_vardir_remove(const char *dir) { if (dir && *dir) remove_vardir(dir); }
+
+/* OPTIONS=<options> in run_dir/options-<FNV-1a of the text>, written once (a temporary file renamed into place, so games starting
+   on other threads read it whole); the path lives as long as the process */
+const char *
+ph_options_file(const char *options)
+{
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    static struct { unsigned h; char path[600]; } known[64];
+    static int nknown;
+    unsigned hash = 2166136261u;
+    const char *path = 0;
+
+    for (const char *p = options; *p; p++)
+        hash = (hash ^ (unsigned char) *p) * 16777619u;
+    pthread_mutex_lock(&mu);
+    for (int i = 0; i < nknown && !path; i++)
+        if (known[i].h == hash)
+            path = known[i].path;
+    if (!path && nknown < 64) {
+        char tmp[700];
+        FILE *f;
+
+        snprintf(known[nknown].path, sizeof known[nknown].path, "%s/options-%08x", ph_run_dir(), hash);
+        snprintf(tmp, sizeof tmp, "%s.tmp", known[nknown].path);
+        if ((f = fopen(tmp, "w"))) {
+            fprintf(f, "OPTIONS=%s\n", options);
+            fclose(f);
+            if (rename(tmp, known[nknown].path) == 0)
+                known[nknown].h = hash, path = known[nknown++].path;
+        }
+    }
+    pthread_mutex_unlock(&mu);
+    return path;
+}
+
 #ifndef PH_DATA_DIR
 #define PH_DATA_DIR "build/dat"
 #endif
@@ -122,10 +212,13 @@ ph_start(ph_obs *obs, const ph_config *cfg)
 {
     nle_settings *s = (nle_settings *) calloc(1, sizeof *s);
     nle_ctx_t *g = 0;
+    char nhdat[4200];
 
     if (!s)
         return 0;
-    if ((cfg->version == 0 || cfg->version == 366 || cfg->version == 367) && cfg->data_dir && copy(s->hackdir, sizeof s->hackdir, cfg->data_dir)
+    if ((cfg->version == 0 || cfg->version == 366 || cfg->version == 367) && cfg->data_dir
+        && snprintf(nhdat, sizeof nhdat, "%s/nhdat", cfg->data_dir) < (int) sizeof nhdat && access(nhdat, R_OK) == 0
+        && copy(s->hackdir, sizeof s->hackdir, cfg->data_dir)
         && (!cfg->wizkit || copy(s->wizkit, sizeof s->wizkit, cfg->wizkit))
         && (cfg->var_dir ? copy(s->vardir, sizeof s->vardir, cfg->var_dir)
                          : (s->vardir_owned = make_vardir(s->vardir, sizeof s->vardir)))
@@ -217,3 +310,4 @@ void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignmen
     nle_identity(G(game), role, race, gender, alignment);
 }
 int ph_path_drain(ph_game *game, short *out, int cap) { return nle_path_drain(G(game), out, cap); }
+int ph_hole_underfoot(ph_game *game) { return nle_hole_underfoot(G(game)); }

@@ -104,7 +104,17 @@ typedef struct ph_config {
 
 void ph_config_default(ph_config *cfg); /* everything a game needs; then set what you want to change */
 
-ph_game *ph_start(ph_obs *obs, const ph_config *cfg); /* NULL on a bad config */
+/* a writable directory for ph_config.var_dir that outlives its games (the record a game writes is read by the next), and its
+   removal. Made under TMPDIR (else /dev/shm, else /tmp)/pufferhack-run-<pid>; the first call removes those of processes that died.
+   ph_vardir_make returns 0 on failure. */
+int ph_vardir_make(char *dir, size_t cap);
+void ph_vardir_remove(const char *dir);
+/* a file holding OPTIONS=<options> for ph_config.options_file, written once per distinct text and kept for the process. As a
+   file the options parse the way an options file does (no default config file is read first), and repeat starts reuse the
+   parse. NULL on failure. */
+const char *ph_options_file(const char *options);
+
+ph_game *ph_start(ph_obs *obs, const ph_config *cfg); /* NULL on a bad config, data_dir without a readable nhdat included */
 ph_game *ph_step(ph_game *game, ph_obs *obs);
 ph_game *ph_refresh(ph_game *game, ph_obs *obs);
 void ph_end(ph_game *game);
@@ -161,6 +171,7 @@ void ph_route_info(ph_game *game, int *mines_fork, int *minetown); /* Mines bran
 int ph_special_level(ph_game *game); /* bits: 1 Medusa 2 Castle 4 Sokoban 8 Mines 16 Valley 32 Gehennom 64 Minetown */
 void ph_identity(ph_game *game, int *role, int *race, int *gender, int *alignment);
 int ph_path_drain(ph_game *game, short *out, int cap);
+int ph_hole_underfoot(ph_game *game); /* a seen trap door or hole underfoot */
 
 #ifdef __cplusplus
 }
