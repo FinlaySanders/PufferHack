@@ -38,6 +38,8 @@ The engine:
   else: games played with and without it give the same observations after every key and the same hero, and the
   recording with the added records left out is the plain one.
 - `rndargs.c`: `rn2`, `rnl`, `rnd` and `d` answer a bad argument as stock's post-release build does, without a draw.
+- `heldzap.c`: a hero held with no trap on its square zaps a wand of opening at itself and is released, where stock
+  crashed (`DEVIATIONS.md` X-openhold). It sets the held state directly, so it is built with the engine's own headers.
 - `caches.c`: per-process caches hold what each game reads (options files rewritten in place, two data directories, a
   refused wizard mode).
 - `latebind.c`: observation buffers bound after the first step show what stock would, or are refused.

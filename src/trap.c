@@ -4723,8 +4723,11 @@ boolean *noticed; /* set to true iff hero notices the effect; */
             return FALSE;
     }
 
+    /* PufferHack: a hero can be held (u.utrap) with no trap left on its square; stock read the missing trap here and
+       crashed. It is named by what holds the hero, as NetHack 3.7 names it (DEVIATIONS.md X-openhold) */
     if (!trapdescr)
-        trapdescr = defsyms[trap_to_defsym(t->ttyp)].explanation;
+        trapdescr = t ? defsyms[trap_to_defsym(t->ttyp)].explanation
+                      : defsyms[(u.utraptype == TT_WEB) ? S_web : (u.utraptype == TT_PIT) ? S_pit : S_bear_trap].explanation;
     if (!which)
         which = t->tseen ? the_your[t->madeby_u]
                          : index(vowels, *trapdescr) ? "an" : "a";

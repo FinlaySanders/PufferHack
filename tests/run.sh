@@ -28,6 +28,7 @@ run route route "$D"
 run badoptions badoptions "$T/hack" "$T/badrc"
 run teardown teardown "$D" "$T" tests/teardown.keys
 run rndargs rndargs
+run heldzap heldzap "$D"
 run caches caches "$T/hack" "$T/hackB" "$T"
 run latebind latebind "$T/hack"
 run ckptopts ckptopts "$T/hack"

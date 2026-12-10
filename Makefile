@@ -188,5 +188,11 @@ $(BUILD)/test/rndargs: tests/rndargs.c src/rnd.c src/isaac64.c $(HDRS)
 	@mkdir -p $(@D)
 	$(CC) $(DEFS) $(INCS) -O1 $(WARN) -o $@ tests/rndargs.c src/rnd.c src/isaac64.c
 
-test: all $(addprefix $(BUILD)/test/,$(TESTS) rndargs)
+# heldzap sets the hero's trap state directly, so it reads the engine's headers as the library's objects do
+$(BUILD)/test/heldzap: tests/heldzap.c $(BUILD)/libpufferhack.so $(HDRS) | $(GEN)
+	@mkdir -p $(@D)
+	$(CC) $(DEFS) -DNH_POOL_ALLOC -DNH_TLS_INITIAL_EXEC $(INCS) -O1 $(WARN) -o $@ tests/heldzap.c -L$(BUILD) -lpufferhack \
+	  -Wl,-rpath,$(abspath $(BUILD))
+
+test: all $(addprefix $(BUILD)/test/,$(TESTS) rndargs heldzap)
 	sh tests/run.sh $(BUILD)
