@@ -171,15 +171,23 @@ int main(int argc, char **argv)
     quit_in(p, 1);
     CHECK(fsize(p, "logfile") <= 0 && fsize(p, "xlogfile") <= 0, "game logs written despite skip_gamelogs");
 
-    /* no var_dir: a private directory under TMPDIR while the game runs, gone after ph_end */
-    snprintf(p, sizeof p, "%s/tmp", work);
-    mkdir(p, 0700);
-    setenv("TMPDIR", p, 1);
+    /* no var_dir: a private directory in this process's run directory while the game runs, gone after ph_end. The run
+       directory is chosen once per process (TMPDIR, else /dev/shm, else /tmp), so it is found through ph_vardir_make */
     {
-        ph_game *g = start(&c);
-        CHECK(entries(p) == 1, "the game's private directory: %d entries in TMPDIR", entries(p));
+        char run[4096], *slash;
+        int before, during;
+        ph_game *g;
+
+        CHECK(ph_vardir_make(run, sizeof run), "ph_vardir_make made no directory");
+        ph_vardir_remove(run);
+        if ((slash = strrchr(run, '/')))
+            *slash = 0;
+        before = entries(run);
+        g = start(&c);
+        during = entries(run);
+        CHECK(during == before + 1, "the game's private directory: %d entries in the run directory, %d before", during, before);
         ph_end(g);
-        CHECK(entries(p) == 0, "ph_end left %d entries in TMPDIR", entries(p));
+        CHECK(entries(run) == before, "ph_end left %d entries in the run directory, %d before", entries(run), before);
     }
 
     /* wizkit (the item list itself): wizard mode starts with its items */

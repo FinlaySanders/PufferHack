@@ -51,9 +51,33 @@ _Static_assert(PH_BLSTATS_SIZE == NLE_BLSTATS_SIZE && PH_INTERNAL_SIZE == NLE_IN
 static void remove_vardir(const char *dir);
 
 /* this process's directory for game directories and options files, TMPDIR (else /dev/shm, else /tmp)/pufferhack-run-<pid>; made
-   once, after removing the directories of processes that died */
+   once, after removing the directories of processes that died, and removed when the process ends */
 static char run_dir[512];
+static long run_pid;
 static pthread_once_t run_once = PTHREAD_ONCE_INIT;
+
+/* when the process ends (or the library is unloaded): its options files and, unless a game's directory is still there, the
+   directory itself. A forked child leaves its parent's directory alone */
+static void
+run_dir_remove(void)
+{
+    DIR *h;
+    struct dirent *e;
+    char path[1024];
+
+    if ((long) getpid() != run_pid)
+        return;
+    if ((h = opendir(run_dir))) {
+        while ((e = readdir(h)))
+            if (!strncmp(e->d_name, "options-", 8)) {
+                snprintf(path, sizeof path, "%s/%s", run_dir, e->d_name);
+                unlink(path);
+            }
+        closedir(h);
+    }
+    rmdir(run_dir);
+}
+
 static void
 run_dir_init(void)
 {
@@ -92,6 +116,8 @@ run_dir_init(void)
     }
     snprintf(run_dir, sizeof run_dir, "%s/pufferhack-run-%ld", base, (long) getpid());
     mkdir(run_dir, 0700);
+    run_pid = (long) getpid();
+    atexit(run_dir_remove);
 }
 static const char *
 ph_run_dir(void)
